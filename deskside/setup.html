@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deskside Setup Guide</title>
+<meta name="description" content="How to set up Deskside: install the Mac agent, connect over Tailscale, give permissions and pair your iPhone or iPad.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="../"><span class="monogram" aria-hidden="true">GW</span><span class="name">Gabriel Webb</span></a>
+    <nav class="site-nav" aria-label="Site">
+      <a href="../#apps">Apps</a>
+      <a href="../#about" class="hide-sm">About</a>
+      <a href="../#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+<div class="wrap app-macduo">
+  <p class="crumbs"><a href="../">Apps</a> / <a href="./">Deskside</a> / Setup guide</p>
+  <article class="doc">
+    <header class="doc-head">
+      <div class="id">
+        <img class="icon big" src="../assets/icons/macduo.png" alt="" width="88" height="88">
+        <div><h1>Setting up Deskside</h1><p class="sub">About five minutes.</p></div>
+      </div>
+      <nav class="tabs" aria-label="Deskside pages">
+        <a href="./">Support</a>
+        <a href="setup.html" aria-current="page">Setup guide</a>
+        <a href="privacy.html">Privacy policy</a>
+      </nav>
+    </header>
+    <div class="doc-body">
+      <p>Deskside turns your iPhone or iPad into a remote for your Mac: its screen, a terminal, and Claude Code. It has two parts:</p>
+      <ul>
+        <li><strong>Deskside</strong> on your iPhone or iPad (iOS or iPadOS 27.1 or later), from TestFlight for now.</li>
+        <li><strong>Deskside Agent</strong> on your Mac (macOS 27 or later). It lives in the menu bar.</li>
+      </ul>
+
+      <h2>1. Install Tailscale on both</h2>
+      <p>Deskside only talks over <a href="https://tailscale.com/download">Tailscale</a>, a free private network, so nothing is open to the internet.</p>
+      <ol>
+        <li>Install Tailscale on the Mac and on your iPhone or iPad.</li>
+        <li>Sign in to the <strong>same Tailscale account</strong> on both, and turn it on.</li>
+      </ol>
+
+      <h2>2. Install the Mac agent</h2>
+      <div class="actions"><a class="btn primary" href="Deskside-Agent.dmg" download>Download Deskside Agent</a></div>
+      <ol>
+        <li>Open <strong>Deskside-Agent.dmg</strong> and drag <strong>Deskside Agent</strong> onto the <strong>Applications</strong> folder beside it.</li>
+        <li>Open <strong>Deskside Agent</strong> from Applications. A phone icon appears in the menu bar. It doesn't show in the Dock.</li>
+        <li>From its menu, turn on <strong>Open at Login</strong>.</li>
+      </ol>
+      <p>The agent is signed and notarized by Apple, so it opens without a warning.</p>
+
+      <h2>3. Install the phone app</h2>
+      <p>Open the TestFlight invite on your iPhone or iPad, install <strong>TestFlight</strong> from the App Store if asked, and install <strong>Deskside</strong>.</p>
+
+      <h2>4. Give the agent permission</h2>
+      <p>From the agent's menu, under <strong>Permissions</strong>, open each setting and switch <strong>Deskside Agent</strong> on:</p>
+      <ul>
+        <li><strong>Screen &amp; System Audio Recording</strong>, so the phone can see your screen. Quit and reopen the agent afterwards.</li>
+        <li><strong>Accessibility</strong>, so the phone can move the pointer and type.</li>
+        <li>If macOS asks, let it see your <strong>Documents</strong> folder. It looks for Xcode projects there.</li>
+      </ul>
+      <p>Both are optional. Skip them if you only want the terminal.</p>
+
+      <h2>5. Pair your phone</h2>
+      <ol>
+        <li>In the agent's menu, choose <strong>Pair a Device…</strong>. A code appears.</li>
+        <li>Open <strong>Deskside</strong> on the phone and tap <strong>Scan Code</strong>. You can also scan it with the Camera app, or click <strong>Copy Link</strong> on the Mac and <strong>Paste</strong> it on the phone.</li>
+        <li>The bar at the top of the phone shows your Mac's name. You're connected.</li>
+      </ol>
+      <p>A pairing code works once, for five minutes. To pair another device, choose <strong>Pair a Device…</strong> again.</p>
+
+      <h2>Optional</h2>
+      <ul>
+        <li><strong>Terminal:</strong> install tmux (<code>brew install tmux</code>) so terminal sessions survive dropped connections.</li>
+        <li><strong>Claude Code:</strong> in the agent's menu, choose <strong>Claude Code Hooks…</strong>, read the changes it shows, and click <strong>Install Hooks</strong>. Claude Code sessions then show in the phone's Claude tab.</li>
+      </ul>
+
+      <h2>If something's wrong</h2>
+      <ul>
+        <li><strong>"Not streaming" or "Can't reach your Mac":</strong> check that Deskside Agent is running (phone icon in the menu bar), the Mac is awake, and Tailscale is on for both devices.</li>
+        <li><strong>Black or frozen screen:</strong> turn on Screen &amp; System Audio Recording for Deskside Agent, then quit and reopen it.</li>
+        <li><strong>The phone can't control the Mac:</strong> turn on Accessibility for Deskside Agent.</li>
+      </ul>
+
+      <h2>Removing it</h2>
+      <ul>
+        <li>To forget a phone: agent menu › <strong>Paired Devices</strong> › <strong>Forget</strong>.</li>
+        <li>To remove the agent: quit it and drag it from Applications to the Bin, then switch it off under System Settings › Privacy &amp; Security.</li>
+      </ul>
+      <p>Questions: <a href="mailto:ifelsewhen@gmail.com">ifelsewhen@gmail.com</a>.</p>
+    </div>
+  </article>
+</div>
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <span>© 2026 Gabriel Webb · Made by one person, on nights and weekends.</span>
+    <nav aria-label="Footer">
+      <a href="../daybook/">Daybook</a>
+      <a href="../ribbon/">Ribbon</a>
+      <a href="../studio-duo/">Studio.Duo</a>
+      <a href="../deskside/">Deskside</a>
+      <a href="../privacy.html">Website privacy</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

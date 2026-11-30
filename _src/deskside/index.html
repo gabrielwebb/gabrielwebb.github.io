@@ -1,0 +1,67 @@
+title: Deskside Support
+description: Help with Deskside: Remote for Mac, a remote for your own Mac from iPhone and iPad, with a menu-bar agent on the Mac.
+---
+<div class="wrap app-macduo">
+  <p class="crumbs"><a href="{base}">Apps</a> / Deskside</p>
+  <article class="doc">
+    <header class="doc-head">
+      <div class="id">
+        <img class="icon big" src="{base}assets/icons/macduo.png" alt="" width="88" height="88">
+        <div><h1>Deskside</h1><p class="sub">Your Mac, from your phone.</p></div>
+      </div>
+      <nav class="tabs" aria-label="Deskside pages">
+        <a href="./" aria-current="page">Support</a>
+        <a href="setup.html">Setup guide</a>
+        <a href="privacy.html">Privacy policy</a>
+      </nav>
+    </header>
+    <div class="doc-body">
+      <ul class="facts">
+        <li><strong>iPhone and iPad</strong><span>iOS and iPadOS 27.1 or later. Built first for iPhone Duo.</span></li>
+        <li><strong>Plus Deskside Agent</strong><span>A small menu-bar app for macOS 27 or later.</span></li>
+      </ul>
+
+      <div class="actions">
+        <a class="btn primary" href="Deskside-Agent.dmg" download>Download Deskside Agent for Mac</a>
+        <a class="btn" href="setup.html">Setup guide</a>
+      </div>
+      <p class="meta">For macOS 27 or later. Signed and notarized by Apple.</p>
+
+      <h2>Setting up</h2>
+      <h3>What do I need?</h3>
+      <ul>
+        <li>A Mac running <strong>Deskside Agent</strong>.</li>
+        <li><a href="https://tailscale.com">Tailscale</a> on both the Mac and your iPhone or iPad, signed in to the same network. Deskside only accepts connections over Tailscale.</li>
+        <li>For the terminal: tmux on the Mac (<code>brew install tmux</code>).</li>
+      </ul>
+
+      <h3>How do I pair my phone?</h3>
+      <ol>
+        <li>On the Mac, choose <strong>Pair a Device…</strong> from the Deskside menu. A code appears for five minutes.</li>
+        <li>On your phone, tap <strong>Pair with your Mac</strong>, then <strong>Scan Code</strong>.</li>
+      </ol>
+      <p>Scanning the code is what approves the pairing, so only someone who can see your Mac's screen can pair. To unpair, choose <strong>Forget</strong>.</p>
+
+      <h3>Which Mac permissions does it need?</h3>
+      <p>From the Deskside menu, choose <strong>Allow Screen Recording…</strong> to see your screen on the phone, and <strong>Allow Control (Accessibility)…</strong> to use the trackpad and keyboard. Both are optional. Skip them if you only want the terminal.</p>
+
+      <h2>Panels</h2>
+      <ul>
+        <li><strong>Screen:</strong> watch and control your Mac's screen.</li>
+        <li><strong>Trackpad:</strong> use your phone as a trackpad and keyboard.</li>
+        <li><strong>Terminal:</strong> tmux sessions that keep running when you disconnect.</li>
+        <li><strong>Claude:</strong> follow and answer Claude Code sessions. Turn on <strong>Claude Code Hooks…</strong> in the Mac menu first. To reply from the phone, run Claude inside tmux.</li>
+        <li><strong>Dev:</strong> <strong>Add a Project</strong> or <strong>Find Projects on the Mac</strong>, then Build, Test, Run or Clean and watch the Simulator.</li>
+      </ul>
+
+      <h3>Can I reach other machines?</h3>
+      <p>Yes. <strong>Other machines</strong> opens SSH sessions, through your Mac, to hosts in your SSH config or on your Tailscale network.</p>
+
+      <h2>Credits</h2>
+      <p>Deskside builds on SwiftTerm by Miguel de Icaza (MIT) and was inspired by DuoRemote by Iestyn Lloyd-Wilkins (MIT).</p>
+
+      <h2>Contact</h2>
+      <p>Found a bug or have an idea? Email <a href="mailto:CONTACT_EMAIL">CONTACT_EMAIL</a> with your phone and Mac models and OS versions.</p>
+    </div>
+  </article>
+</div>

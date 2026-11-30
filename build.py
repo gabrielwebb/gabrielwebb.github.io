@@ -53,7 +53,7 @@ LAYOUT = """<!doctype html>
       <a href="{base}daybook/">Daybook</a>
       <a href="{base}ribbon/">Ribbon</a>
       <a href="{base}studio-duo/">Studio.Duo</a>
-      <a href="{base}macduo/">MacDuo</a>
+      <a href="{base}deskside/">Deskside</a>
       <a href="{base}privacy.html">Website privacy</a>
     </nav>
   </div>
