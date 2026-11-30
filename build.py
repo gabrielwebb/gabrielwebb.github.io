@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 SRC = ROOT / "_src"
-CONTACT_EMAIL = "gabrielwebb90@gmail.com"
+CONTACT_EMAIL = "ifelsewhen@gmail.com"
 
 LAYOUT = """<!doctype html>
 <html lang="en">
