@@ -26,16 +26,17 @@ LAYOUT = """<!doctype html>
 <title>{title}</title>
 <meta name="description" content="{description}">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f3f0e8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131210" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ede6d6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{base}assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{base}assets/apple-touch-icon.png">
 <link rel="stylesheet" href="{base}assets/site.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-head">
   <div class="wrap">
-    <a class="wordmark" href="{base}"><span class="monogram" aria-hidden="true">GW</span><span class="name">Gabriel Webb</span></a>
+    <a class="wordmark" href="{base}" aria-label="Gabriel Webb, home"><svg class="mark" viewBox="30 30 340 340" aria-hidden="true"><path class="stroke" d="M200 210 H330" fill="none" stroke-width="46" stroke-linecap="round"/><path class="stroke" d="M329.5 211.3 A130 130 0 1 1 291.9 108.1" fill="none" stroke-width="46" stroke-linecap="round"/><path class="arrow" d="M323 139 L319 73 L257 135 Z" stroke-width="10" stroke-linejoin="round"/></svg><span class="name">Gabriel Webb</span></a>
     <nav class="site-nav" aria-label="Site">
       <a href="{base}#apps">Apps</a>
       <a href="{base}#about" class="hide-sm">About</a>
@@ -48,7 +49,7 @@ LAYOUT = """<!doctype html>
 </main>
 <footer class="site-foot">
   <div class="wrap">
-    <span>© 2026 Gabriel Webb · Made by one person, on nights and weekends.</span>
+    <div class="sig"><svg class="mark" viewBox="30 30 340 340" aria-hidden="true"><path class="stroke" d="M200 210 H330" fill="none" stroke-width="46" stroke-linecap="round"/><path class="stroke" d="M329.5 211.3 A130 130 0 1 1 291.9 108.1" fill="none" stroke-width="46" stroke-linecap="round"/><path class="arrow" d="M323 139 L319 73 L257 135 Z" stroke-width="10" stroke-linejoin="round"/></svg><span>© 2026 Gabriel Webb · <span class="tag">apps &amp; agents</span></span></div>
     <nav aria-label="Footer">
       <a href="{base}daybook/">Daybook</a>
       <a href="{base}ribbon/">Ribbon</a>
