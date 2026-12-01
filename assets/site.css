@@ -1,6 +1,10 @@
-/* gabrielwebb.github.io. No web fonts, no scripts, no trackers.
+/* gabrielwebb.github.io. No scripts, no trackers, nothing loaded from anyone else.
+   Fonts are self-hosted from assets/fonts (SIL Open Font License; licences beside them).
    Brand: the Return G. Near-black and bone, one ember accent, spaced capitals and mono labels.
    Dark is the main look; light is the bone version of it. */
+@font-face { font-family: "Space Grotesk"; src: url("fonts/SpaceGrotesk-Variable.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("fonts/JetBrainsMono-Variable.woff2") format("woff2"); font-weight: 100 800; font-style: normal; font-display: swap; }
+
 :root {
   --bg: #0e0f12;
   --paper: #16171c;

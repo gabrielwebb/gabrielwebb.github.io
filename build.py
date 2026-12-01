@@ -30,6 +30,7 @@ LAYOUT = """<!doctype html>
 <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{base}assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{base}assets/apple-touch-icon.png">
+<link rel="preload" href="{base}assets/fonts/SpaceGrotesk-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{base}assets/site.css">
 </head>
 <body>
