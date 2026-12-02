@@ -56,6 +56,7 @@ LAYOUT = """<!doctype html>
       <a href="{base}ribbon/">Ribbon</a>
       <a href="{base}studio-duo/">Pocket Rig Studio</a>
       <a href="{base}deskside/">Deskside</a>
+      <a href="{base}dungeon-diary/">Dungeon Diary</a>
       <a href="{base}privacy.html">Website privacy</a>
     </nav>
   </div>

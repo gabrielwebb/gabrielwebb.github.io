@@ -1,5 +1,5 @@
 title: Deskside Setup Guide
-description: How to set up Deskside: install the Mac agent, connect over Tailscale, give permissions and pair your iPhone or iPad.
+description: How to set up Deskside: install the Mac agent, connect over Wi-Fi or Tailscale, give permissions and pair your iPhone or iPad.
 ---
 <div class="wrap app-macduo">
   <p class="crumbs"><a href="{base}">Apps</a> / <a href="./">Deskside</a> / Setup guide</p>
@@ -18,16 +18,16 @@ description: How to set up Deskside: install the Mac agent, connect over Tailsca
     <div class="doc-body">
       <p>Deskside turns your iPhone or iPad into a remote for your Mac: its screen, a terminal, and Claude Code. It has two parts:</p>
       <ul>
-        <li><strong>Deskside</strong> on your iPhone or iPad (iOS or iPadOS 27.1 or later), from TestFlight for now.</li>
+        <li><strong>Deskside</strong> on your iPhone or iPad (iOS or iPadOS 27 or later), from TestFlight for now.</li>
         <li><strong>Deskside Agent</strong> on your Mac (macOS 27 or later). It lives in the menu bar.</li>
       </ul>
 
-      <h2>1. Install Tailscale on both</h2>
-      <p>Deskside only talks over <a href="https://tailscale.com/download">Tailscale</a>, a free private network, so nothing is open to the internet.</p>
-      <ol>
-        <li>Install Tailscale on the Mac and on your iPhone or iPad.</li>
-        <li>Sign in to the <strong>same Tailscale account</strong> on both, and turn it on.</li>
-      </ol>
+      <h2>1. Pick how they'll connect</h2>
+      <ul>
+        <li><strong>At home or in the office:</strong> put your iPhone or iPad and the Mac on the same Wi-Fi. Nothing else to install. The first time, tap <strong>Allow</strong> when Deskside asks to find devices on your local network.</li>
+        <li><strong>From anywhere (optional):</strong> install <a href="https://tailscale.com/download">Tailscale</a>, a free private network, on both, sign in to the <strong>same Tailscale account</strong>, and turn it on <strong>before you pair</strong>.</li>
+      </ul>
+      <p>Either way, nothing is open to the internet: the agent refuses connections from public addresses, and only a paired device can get in.</p>
 
       <h2>2. Install the Mac agent</h2>
       <div class="actions"><a class="btn primary" href="Deskside-Agent.dmg" download>Download Deskside Agent</a></div>
@@ -66,7 +66,7 @@ description: How to set up Deskside: install the Mac agent, connect over Tailsca
 
       <h2>If something's wrong</h2>
       <ul>
-        <li><strong>"Not streaming" or "Can't reach your Mac":</strong> check that Deskside Agent is running (phone icon in the menu bar), the Mac is awake, and Tailscale is on for both devices.</li>
+        <li><strong>"Not streaming" or "Can't reach your Mac":</strong> check that Deskside Agent is running (phone icon in the menu bar), the Mac is awake, and both devices are on the same Wi-Fi (or Tailscale is on for both).</li>
         <li><strong>Black or frozen screen:</strong> turn on Screen &amp; System Audio Recording for Deskside Agent, then quit and reopen it.</li>
         <li><strong>The phone can't control the Mac:</strong> turn on Accessibility for Deskside Agent.</li>
       </ul>

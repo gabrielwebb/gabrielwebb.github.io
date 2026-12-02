@@ -19,15 +19,15 @@ description: Deskside collects no data. Your screen and terminal go only from yo
       <h2>The short version</h2>
       <p>Deskside collects no data. It connects your phone straight to your own Mac. There is no Deskside server, relay or account, so your screen, terminal and files never pass through me.</p>
       <ul class="facts">
-        <li><strong>Direct and encrypted</strong><span>Phone to Mac over Tailscale, encrypted with keys made when you pair.</span></li>
+        <li><strong>Direct and encrypted</strong><span>Phone to Mac over your local network or Tailscale, encrypted with keys made when you pair.</span></li>
         <li><strong>No analytics, ads or tracking</strong><span>No crash reporters or third-party SDKs that phone home.</span></li>
-        <li><strong>No accounts</strong><span>Not with me. Tailscale has its own account, under its own terms.</span></li>
+        <li><strong>No accounts</strong><span>Not with me. If you use Tailscale, it has its own account, under its own terms.</span></li>
         <li><strong>Nothing in the cloud</strong><span>No iCloud sync. Pairing keys stay on each device.</span></li>
       </ul>
 
       <h2>How the connection works</h2>
-      <p>When you pair, your phone and Mac create a shared secret key. It's stored in each device's Keychain, never syncs to iCloud and can't be restored to another device. Every connection is encrypted with that key. The Mac only accepts connections from your Tailscale network or from itself.</p>
-      <p>Tailscale carries the traffic. Its own <a href="https://tailscale.com/privacy-policy">privacy policy</a> applies to your Tailscale account and devices.</p>
+      <p>When you pair, your phone and Mac create a shared secret key. It's stored in each device's Keychain, never syncs to iCloud and can't be restored to another device. Every connection is encrypted with that key. The Mac only accepts connections from your local network, your Tailscale network or itself, never from the open internet.</p>
+      <p>If you use Tailscale, it carries the traffic. Its own <a href="https://tailscale.com/privacy-policy">privacy policy</a> applies to your Tailscale account and devices.</p>
 
       <h2>What each side stores</h2>
       <ul>
