@@ -159,13 +159,11 @@ p, ul, ol { margin: 0 0 14px; }
 .app-ribbon { --app: #f08a80; }
 .app-studio { --app: #7fa6ff; }
 .app-macduo { --app: #5ee6c8; }
-.app-dungeon { --app: #e0b25c; }
 @media (prefers-color-scheme: light) {
   .app-daybook { --app: #b13f12; }
   .app-ribbon { --app: #a33a33; }
   .app-studio { --app: #2756c8; }
   .app-macduo { --app: #16795f; }
-  .app-dungeon { --app: #8a5a12; }
 }
 
 /* About */
