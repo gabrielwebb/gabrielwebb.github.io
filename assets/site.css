@@ -248,3 +248,22 @@ th { font-weight: 700; white-space: nowrap; }
 .contact .actions .btn.ghost { flex: 1; justify-content: center; }
 @media (max-width: 720px) { .contact .actions { justify-self: stretch; max-width: none; } }
 @media (max-width: 460px) { .principles div:nth-child(even) { padding-left: 0 !important; border-left: 0 !important; } }
+
+/* ---------- App intro, above the help on each app page ---------- */
+.intro { padding: 18px 0 8px; }
+.intro .pitch { font-family: var(--display); font-size: clamp(21px, 2.6vw, 25px); font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; margin: 10px 0 20px; text-wrap: pretty; }
+.intro .actions { margin-bottom: 26px; }
+.doc .btn.primary { background: var(--app); }
+.shots { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 2px 16px; margin: 0 0 22px; scrollbar-width: thin; }
+.shots img { flex: none; height: 420px; width: auto; max-width: none; border-radius: 22px; border: 1px solid var(--rule); box-shadow: var(--shadow); scroll-snap-align: start; background: var(--raised); }
+.shots.wide img { height: 300px; border-radius: 16px; }
+@media (max-width: 640px) {
+  .shots img { height: 360px; border-radius: 18px; }
+  .shots.wide img { height: 200px; border-radius: 12px; }
+}
+.features { list-style: none; padding: 0; margin: 0 0 8px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 28px; }
+@media (max-width: 560px) { .features { grid-template-columns: 1fr; } }
+.features li { margin: 0; padding-left: 14px; border-left: 2px solid color-mix(in srgb, var(--app) 55%, transparent); }
+.features strong { display: block; font-family: var(--display); font-size: 17px; }
+.features span { font-size: 15px; color: var(--pencil); }
+.help-start { border-top: 1px solid var(--rule); margin-top: 34px; padding-top: 6px; }
