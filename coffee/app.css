@@ -137,7 +137,7 @@ fieldset.bare > legend, .label-like { display: block; font-family: var(--body); 
 .score.muted, .head .score.muted { letter-spacing: 0; font-size: .875rem; }
 .score .on { color: var(--accent); }
 .score .off { color: var(--faint); opacity: .6; }
-@media (max-width: 26rem) { .card { grid-template-columns: 1fr; } .card .side { flex-direction: row; align-items: center; justify-content: space-between; } }
+@media (max-width: 26rem) { .card { grid-template-columns: 1fr; } .card .side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; } .card > div { min-width: 0; } }
 .empty { text-align: center; padding: 2.5rem 1rem; border: 1px dashed var(--rule); border-radius: 1rem; color: var(--pencil); }
 .empty .btn { margin-top: .5rem; }
 .count { color: var(--faint); font-size: .875rem; margin: 0 0 .625rem; }
@@ -175,7 +175,7 @@ footer.small { color: var(--faint); font-size: .8125rem; margin-top: 2.5rem; bor
 footer.small a { color: var(--pencil); }
 
 /* ---------- Bean catalog, recipes, equipment ---------- */
-.filters.two { grid-template-columns: minmax(0, 14rem) auto; align-items: end; }
+.filters.two { display: flex; flex-wrap: wrap; align-items: end; gap: .625rem 1rem; } .filters.two .field { flex: 0 1 14rem; min-width: 0; }
 @media (max-width: 22rem) { .filters.two { grid-template-columns: 1fr; } }
 .check { display: inline-flex; align-items: center; gap: .6rem; font-weight: 600; min-height: 2.75rem; margin: .5rem 0 0; cursor: pointer; }
 .check input { width: 1.375rem; height: 1.375rem; min-height: 0; margin: 0; accent-color: var(--accent); flex: none; }
@@ -207,6 +207,13 @@ footer.small a { color: var(--pencil); }
 .card.slim { padding: .625rem 1rem; align-items: center; }
 .meta-strong { margin: 0; font-weight: 600; }
 .list.compact { gap: .4rem; }
-@media (max-width: 26rem) { .tabs a { padding: .75rem .45rem; font-size: .875rem; } .bar .btn { padding: .5rem .8rem; } }
+@media (max-width: 26rem) { .tabs { gap: 0; padding-left: .75rem; padding-right: .75rem; } .tabs a { padding: .75rem .3rem; font-size: .875rem; } .bar .btn { padding: .5rem .8rem; } }
 #new-eq { margin: .875rem 0; }
 #other-wrap { margin-top: 0; }
+
+/* ---------- Coffee & Chill ---------- */
+.link-cell { overflow-wrap: anywhere; }
+.small-print { font-size: .875rem; }
+.row + .facts, .row + .note { margin-top: 1rem; }
+.list + .panel, .empty + .panel { margin-top: 1rem; }
+form[data-form="meetup"] > .field { margin-top: .875rem; }

@@ -20,12 +20,12 @@ const BACKUP_FORMAT = "coffee-journal-backup";
 const NUDGE_DAYS = 7;
 
 /* ---------------- IndexedDB ---------------- */
-const STORES = ["brews", "coffees", "equipment", "outings", "meta"];
+const STORES = ["brews", "coffees", "equipment", "outings", "meetups", "meta"];
 const db = {
   handle: null,
   open() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open("coffee-journal", 2);
+      const req = indexedDB.open("coffee-journal", 3);
       req.onupgradeneeded = () => {
         const d = req.result;
         for (const s of STORES) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, s === "meta" ? undefined : { keyPath: "id" });
@@ -67,18 +67,19 @@ const db = {
 };
 
 /* ---------------- State ---------------- */
-const state = { brews: [], coffees: new Map(), equipment: new Map(), outings: [], meta: {} };
+const state = { brews: [], coffees: new Map(), equipment: new Map(), outings: [], meetups: new Map(), meta: {} };
 const ui = { q: "", coffee: "", method: "", sort: "rank", favOnly: false };
 
 async function load() {
-  const [brews, coffees, equipment, outings, lastExportAt, lastChangeAt, installDismissed] = await Promise.all([
-    db.all("brews"), db.all("coffees"), db.all("equipment"), db.all("outings"),
+  const [brews, coffees, equipment, outings, meetups, lastExportAt, lastChangeAt, installDismissed] = await Promise.all([
+    db.all("brews"), db.all("coffees"), db.all("equipment"), db.all("outings"), db.all("meetups"),
     db.getMeta("lastExportAt"), db.getMeta("lastChangeAt"), db.getMeta("installDismissed"),
   ]);
   state.brews = brews.sort(byNewest);
   state.coffees = new Map(coffees.map((c) => [c.id, c]));
   state.equipment = new Map(equipment.map((e) => [e.id, e]));
   state.outings = outings.sort((a, b) => b.at - a.at);
+  state.meetups = new Map(meetups.map((m) => [m.id, m]));
   state.meta = { lastExportAt: lastExportAt || 0, lastChangeAt: lastChangeAt || 0, installDismissed: !!installDismissed };
 }
 async function touched() {
@@ -223,11 +224,11 @@ const route = () => {
 };
 function render() {
   const { name, p } = route();
-  const tab = { brews: "brews", new: "brews", brew: "brews", coffees: "coffees", coffee: "coffees", out: "out", data: "data" }[name] || "brews";
+  const tab = { brews: "brews", new: "brews", brew: "brews", coffees: "coffees", coffee: "coffees", out: "out", together: "together", data: "data" }[name] || "brews";
   document.querySelectorAll(".tabs a").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  if (name === "new") renderForm({ fromId: p[1] === "from" ? p[2] : null, recipe: p[1] === "recipe" ? { coffeeId: p[2], key: p[3] } : null });
+  if (name === "new") renderForm({ fromId: p[1] === "from" ? p[2] : null, recipe: p[1] === "recipe" ? { coffeeId: p[2], key: p[3] } : null, meetupId: p[1] === "meetup" ? p[2] : null });
   else if (name === "brew") p[2] === "edit" ? renderForm({ editId: p[1] }) : renderBrew(p[1]);
   else if (name === "coffees") renderCoffees();
   else if (name === "coffee") {
@@ -236,6 +237,12 @@ function render() {
     else if (p[2] === "recipe") renderRecipeForm(p[1], p[3]);
     else renderCoffee(p[1]);
   } else if (name === "out") renderOut();
+  else if (name === "together") {
+    if (p[1] === "new") renderMeetupForm(null);
+    else if (p[2] === "edit") renderMeetupForm(p[1]);
+    else if (p[1]) renderMeetup(p[1]);
+    else renderTogether();
+  }
   else if (name === "data") renderData();
   else renderBrews();
   const h1 = $("h1", view());
@@ -262,7 +269,7 @@ function renderBrews() {
     .map((c) => `<option value="${esc(c.id)}"${ui.coffee === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("");
   view().innerHTML = `
     <div class="head"><div><h1>Brews</h1><p class="sub">Saved only in this browser, on this device. <a href="#/data">Backup &amp; privacy</a></p></div></div>
-    ${installNote()}${backupNote()}
+    ${todayNote()}${installNote()}${backupNote()}
     ${state.brews.length ? `
     <form class="filters" role="search" aria-label="Find brews" data-form="filters">
       <div class="field search"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="${esc(ui.q)}" placeholder="Coffee, roaster, notes…" autocomplete="off"></div>
@@ -321,6 +328,7 @@ function renderBrew(id) {
       <a class="btn" href="#/brew/${enc(b.id)}/edit">Edit</a>
       <button class="btn danger" type="button" data-action="delete-brew" data-id="${esc(b.id)}">Delete</button>
     </div>
+    ${b.meetupId && state.meetups.has(b.meetupId) ? `<p class="plain-note">Shared over <a href="#/together/${enc(b.meetupId)}">${esc(meetupLabel(state.meetups.get(b.meetupId)))}</a></p>` : ""}
     <h2>Recipe</h2>
     <dl class="facts">
       ${fact("Dose", fmtG(b.dose))}${fact(cold ? "Water" : "Water", fmtG(b.water))}${fact("Ratio", ratio(b.dose, b.water))}${fact("Grind", b.grind)}
@@ -338,7 +346,7 @@ function renderBrew(id) {
 }
 
 /* ---------------- Brew form (new, edit, brew again, from a saved recipe) ---------------- */
-function renderForm({ editId, fromId, recipe }) {
+function renderForm({ editId, fromId, recipe, meetupId }) {
   const editing = editId ? state.brews.find((x) => x.id === editId) : null;
   if (editId && !editing) return notFound("That brew isn't in this journal.");
   const source = fromId ? state.brews.find((x) => x.id === fromId) : null;
@@ -371,17 +379,20 @@ function renderForm({ editId, fromId, recipe }) {
   const min = v.timeSec != null ? Math.floor(v.timeSec / 60) : "";
   const sec = v.timeSec != null ? Math.round(v.timeSec % 60) : "";
   const val = (x) => (x == null ? "" : esc(x));
-  const back = editing ? `#/brew/${enc(editing.id)}` : recipe ? `#/coffee/${enc(recipe.coffeeId)}` : "#/brews";
+  const meetup = meetupId ? state.meetups.get(meetupId) : null;
+  const sharedId = editing ? editing.meetupId || "" : meetup ? meetup.id : "";
+  const back = editing ? `#/brew/${enc(editing.id)}` : recipe ? `#/coffee/${enc(recipe.coffeeId)}` : meetup ? `#/together/${enc(meetup.id)}` : "#/brews";
+  if (meetup && !intro) intro = `What you drank over ${meetupLabel(meetup)}.`;
 
   view().innerHTML = `
-    <a class="back" href="${back}">← ${editing ? "Back to this brew" : recipe ? "Back to this coffee" : "All brews"}</a>
+    <a class="back" href="${back}">← ${editing ? "Back to this brew" : recipe ? "Back to this coffee" : meetup ? "Back to Coffee &amp; Chill" : "All brews"}</a>
     <h1>${title}</h1>
     <p class="sub" id="form-intro">${esc(intro || "Only the date, coffee and method are needed. Everything else is up to you.")}</p>
     <form data-form="brew" novalidate>
       <fieldset>
         <legend>Coffee</legend>
         <div class="grid">
-          <div class="field"><label for="b-date">Date</label><input id="b-date" name="date" type="date" required value="${val(editing?.date || today())}"></div>
+          <div class="field"><label for="b-date">Date</label><input id="b-date" name="date" type="date" required value="${val(editing?.date || (meetup ? isoDay(lastOccurrence(meetup) || new Date()) : today()))}"></div>
           <div class="field" ${coffees.length ? "" : "hidden"}><label for="b-coffee">Coffee</label>
             <select id="b-coffee" name="coffeeId">${coffees.map((c) => `<option value="${esc(c.id)}"${c.id === coffeeId ? " selected" : ""}>${esc(c.name)}${c.roaster ? ` (${esc(c.roaster)})` : ""}</option>`).join("")}<option value="__new"${coffeeId === "__new" ? " selected" : ""}>Add a new coffee…</option></select>
           </div>
@@ -436,6 +447,7 @@ function renderForm({ editId, fromId, recipe }) {
         ${ratingField("rating", editing?.rating || null, "Rating")}
         <p id="chips-label" class="label-like chips-label">Flavours <span class="hint">Tap to add or remove</span></p>
         <ul class="chips" aria-labelledby="chips-label">${flavours.map((f) => `<li><button type="button" class="chip" aria-pressed="${picked.has(f)}" data-flavour="${esc(f)}">${esc(f)}</button></li>`).join("")}</ul>
+        ${state.meetups.size ? `<div class="field"><label for="b-meetup">Shared over</label><select id="b-meetup" name="meetupId"><option value="">Just me</option>${[...state.meetups.values()].sort((a, c) => meetupLabel(a).localeCompare(meetupLabel(c))).map((m) => `<option value="${esc(m.id)}"${m.id === sharedId ? " selected" : ""}>${esc(meetupLabel(m))}</option>`).join("")}</select></div>` : ""}
         <div class="field"><label for="b-notes">Tasting notes</label><textarea id="b-notes" name="notes" placeholder="What did you notice? What would you change next time?">${esc(editing?.notes || "")}</textarea></div>
       </fieldset>
 
@@ -516,7 +528,7 @@ async function saveBrew(form) {
     date: s("date"), coffeeId: s("coffeeId") || "__new", key: s("key"),
     newCoffee: { name: s("cName"), roaster: s("cRoaster"), origin: s("cOrigin"), roastDate: s("cRoastDate") },
     eqName: s("eqName"), eqType: s("eqType"), methodOther: s("methodOther"),
-    rating: num(f.get("rating")) || null, notes: String(f.get("notes") || "").trim(),
+    rating: num(f.get("rating")) || null, notes: String(f.get("notes") || "").trim(), meetupId: state.meetups.has(s("meetupId")) ? s("meetupId") : "",
     flavours: [...form.querySelectorAll(".chip[aria-pressed=true]")].map((c) => c.dataset.flavour),
     saveRecipe: form.saveRecipe.checked, recipe: readRecipe(f),
   };
@@ -552,7 +564,7 @@ async function saveBrew(form) {
   const prev = editId ? state.brews.find((x) => x.id === editId) : null;
   const brew = {
     id: prev?.id || uid(), date: d.date, coffeeId: coffee.id, method, equipmentId, methodOther: method === "other" && !equipmentId ? d.methodOther : "",
-    ...r, rating: d.rating, flavours: d.flavours, notes: d.notes, createdAt: prev?.createdAt || now, updatedAt: now,
+    ...r, rating: d.rating, flavours: d.flavours, notes: d.notes, meetupId: d.meetupId, createdAt: prev?.createdAt || now, updatedAt: now,
   };
   const key = equipmentId ? `eq:${equipmentId}` : `m:${method}`;
   if (d.saveRecipe) {
@@ -808,16 +820,288 @@ async function logOut(form) {
   $("#o-shop")?.focus();
 }
 
+/* ---------------- Coffee & Chill: mornings for a cuppa together over a video call ----------------
+   Kept on this device like everything else. The app never talks to Zoom: you paste the meeting link,
+   Join simply opens it, and reminders come from your own calendar via an .ics file. */
+const REPEATS = [["", "Just once"], ["weekly", "Every week"], ["fortnightly", "Every 2 weeks"], ["monthly", "Every month"]];
+const DURATIONS = [15, 20, 30, 45, 60, 90, 120];
+const repeatLabel = (r) => REPEATS.find((x) => x[0] === r)?.[1] || "Just once";
+const localTZ = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } };
+const meetupLabel = (m) => `${m.name || "Coffee & Chill"}${m.with ? ` with ${m.with}` : ""}`;
+const durMs = (m) => (m.durationMin || 30) * 60000;
+
+/* The n-th occurrence, worked out from the first one in local wall-clock time, so a 9:00 morning
+   stays at 9:00 across daylight-saving changes. Monthly ones skip months without that day (like the calendar). */
+function occurrence(m, n) {
+  const [y, mo, d] = m.date.split("-").map(Number), [h, mi] = m.time.split(":").map(Number);
+  if (m.repeat === "weekly" || m.repeat === "fortnightly") return new Date(y, mo - 1, d + n * (m.repeat === "weekly" ? 7 : 14), h, mi);
+  if (m.repeat === "monthly") { const x = new Date(y, mo - 1 + n, d, h, mi); return x.getDate() === d ? x : null; }
+  return n === 0 ? new Date(y, mo - 1, d, h, mi) : null;
+}
+/* The next one that hasn't finished yet (null for a one-off that's over). */
+function nextOccurrence(m, now = Date.now()) {
+  if (!m.repeat) { const o = occurrence(m, 0); return o.getTime() + durMs(m) > now ? o : null; }
+  const first = occurrence(m, 0).getTime();
+  const stepDays = m.repeat === "weekly" ? 7 : m.repeat === "fortnightly" ? 14 : 28;
+  let n = Math.max(0, Math.floor((now - first) / (stepDays * 86400000)) - 2);
+  for (let guard = 0; guard < 200; guard++, n++) {
+    const o = occurrence(m, n);
+    if (o && o.getTime() + durMs(m) > now) return o;
+  }
+  return null;
+}
+/* The most recent one that has started (for "what we drank"). */
+function lastOccurrence(m, now = Date.now()) {
+  const next = nextOccurrence(m, now);
+  if (next && next.getTime() <= now) return next;
+  let last = null;
+  for (let n = 0; n < 2000; n++) {
+    const o = occurrence(m, n);
+    if (!m.repeat && n > 0) break;
+    if (o === null) continue;
+    if (o.getTime() > now) break;
+    last = o;
+  }
+  return last;
+}
+function whenText(d, m) {
+  const now = new Date(), day = isoDay(d);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (d.getTime() <= now.getTime() && d.getTime() + durMs(m) > now.getTime()) return `Now, until ${new Date(d.getTime() + durMs(m)).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+  if (day === isoDay(now)) return `Today, ${time}`;
+  if (day === isoDay(tomorrow)) return `Tomorrow, ${time}`;
+  return `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" })}, ${time}`;
+}
+const soon = (d, m) => d && d.getTime() - 15 * 60000 <= Date.now() && d.getTime() + durMs(m) > Date.now();
+function joinButton(m, d, { small = false } = {}) {
+  if (!m.link) return "";
+  const hot = soon(d, m);
+  return `<a class="btn${small ? " small" : ""}${hot ? " primary" : ""}" href="${esc(m.link)}" target="_blank" rel="noopener noreferrer" aria-label="Join ${esc(meetupLabel(m))} (opens the call link)">${hot ? "Join now" : "Join"}</a>`;
+}
+function upcoming() {
+  return [...state.meetups.values()].map((m) => ({ m, next: nextOccurrence(m) })).filter((x) => x.next).sort((a, b) => a.next - b.next);
+}
+/* A quiet line on the Brews page when one is today. */
+function todayNote() {
+  const first = upcoming()[0];
+  if (!first || isoDay(first.next) !== today()) return "";
+  return `<div class="note together-note" role="note"><p><strong>${esc(meetupLabel(first.m))}</strong>: ${esc(whenText(first.next, first.m))}.</p>
+    <div class="row">${joinButton(first.m, first.next, { small: true })}<a class="btn small quiet" href="#/together/${enc(first.m.id)}">Details</a></div></div>`;
+}
+function meetupCard({ m, next }) {
+  const drank = state.brews.filter((b) => b.meetupId === m.id).length;
+  return `<li class="card"><div>
+      <h3><a href="#/together/${enc(m.id)}">${esc(meetupLabel(m))}</a></h3>
+      <p class="meta-strong">${esc(next ? whenText(next, m) : whenText(occurrence(m, 0), m))}</p>
+      <p class="meta">${esc([repeatLabel(m.repeat), `${m.durationMin || 30} min`, m.link ? "" : "No call link yet", drank ? plural(drank, "brew") + " logged" : ""].filter(Boolean).join(" · "))}</p>
+    </div><div class="side">${next ? joinButton(m, next, { small: true }) : ""}</div></li>`;
+}
+function renderTogether() {
+  const up = upcoming();
+  const past = [...state.meetups.values()].filter((m) => !nextOccurrence(m)).sort((a, b) => occurrence(b, 0) - occurrence(a, 0));
+  view().innerHTML = `
+    <div class="head"><div><h1>Coffee &amp; Chill</h1><p class="sub">Mornings for a cuppa together over Zoom. Your calendar does the reminding, so add each one there.</p></div>
+    ${state.meetups.size ? `<a class="btn primary" href="#/together/new">Plan a morning</a>` : ""}</div>
+    ${up.length ? `<h2>Coming up</h2><ul class="list">${up.map(meetupCard).join("")}</ul>` : `
+    <div class="empty"><p><strong>Nothing planned yet.</strong></p><p>Pick a morning, paste your Zoom link, then add it to your calendar and send the invite.</p><a class="btn primary" href="#/together/new">Plan a morning</a></div>`}
+    ${past.length ? `<h2>Earlier</h2><ul class="list">${past.map((m) => meetupCard({ m, next: null })).join("")}</ul>` : ""}
+    <div class="panel">
+      <h3>How it works</h3>
+      <ul class="status-list">
+        <li>Make the meeting in Zoom first. A recurring Zoom meeting keeps the same link, so you only paste it once.</li>
+        <li><strong>Add to my calendar</strong> gives your phone a calendar entry with a reminder 10 minutes before.</li>
+        <li><strong>Send invite</strong> sends the time and link through Messages, WhatsApp or email. They don't need this app.</li>
+        <li>This journal never contacts Zoom and has no way to remind you itself.</li>
+      </ul>
+    </div>`;
+}
+function renderMeetup(id) {
+  const m = state.meetups.get(id);
+  if (!m) return notFound("That Coffee & Chill morning isn't in this journal.");
+  const next = nextOccurrence(m);
+  const drank = state.brews.filter((b) => b.meetupId === m.id);
+  const afterNext = [];
+  if (next && m.repeat) { let t = next.getTime() + durMs(m); for (let i = 0; i < 3; i++) { const o = nextOccurrence(m, t); if (!o) break; afterNext.push(o); t = o.getTime() + durMs(m); } }
+  view().innerHTML = `
+    <a class="back" href="#/together">← Coffee &amp; Chill</a>
+    <h1>${esc(meetupLabel(m))}</h1>
+    <p class="sub">${esc(next ? whenText(next, m) : `Was ${whenText(occurrence(m, 0), m)}`)} · ${esc(repeatLabel(m.repeat))} · ${m.durationMin || 30} min</p>
+    <div class="row">
+      ${next ? joinButton(m, next) : ""}
+      <button class="btn" type="button" data-action="meetup-ics" data-id="${esc(m.id)}">Add to my calendar</button>
+      <button class="btn" type="button" data-action="meetup-share" data-id="${esc(m.id)}" hidden>Send invite…</button>
+      <button class="btn" type="button" data-action="meetup-copy" data-id="${esc(m.id)}">Copy invite</button>
+      <button class="btn" type="button" data-action="meetup-share-ics" data-id="${esc(m.id)}" hidden>Send calendar file…</button>
+    </div>
+    ${m.link ? "" : `<p class="note" role="note">No call link yet. <a href="#/together/${enc(m.id)}/edit">Add your Zoom link</a> so Join works and the invite includes it.</p>`}
+    <dl class="facts">
+      ${fact("With", m.with)}${fact(m.repeat ? "First one" : "When", whenText(occurrence(m, 0), m))}${fact("Repeats", repeatLabel(m.repeat))}
+    </dl>
+    <ul class="status-list">
+      ${afterNext.length ? `<li>After that: ${esc(afterNext.map((o) => whenText(o, m)).join("; "))}</li>` : ""}
+      ${m.tz ? `<li>Times are ${esc(m.tz.replace(/_/g, " "))} time.</li>` : ""}
+      ${m.link ? `<li class="link-cell">Call link: <a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer">${esc(m.link)}</a></li>` : ""}
+    </ul>
+    ${m.notes ? `<div class="notes">${esc(m.notes)}</div>` : ""}
+    <p class="muted small-print">Changed the time? Delete the old calendar entry, add the new one, and send a fresh invite.</p>
+    <h2>What we drank</h2>
+    ${drank.length ? `<ul class="list">${drank.map(brewCard).join("")}</ul>` : `<p class="muted">Nothing logged for it yet.</p>`}
+    <p><a class="btn" href="#/new/meetup/${enc(m.id)}">Log what I drank</a></p>
+    <div class="row actions-bar">
+      <a class="btn" href="#/together/${enc(m.id)}/edit">Edit</a>
+      <button class="btn danger" type="button" data-action="delete-meetup" data-id="${esc(m.id)}">Delete</button>
+    </div>`;
+  if (navigator.share) $("[data-action=meetup-share]").hidden = false;
+  try { if (navigator.canShare?.({ files: [new File(["x"], "x.ics", { type: "text/calendar" })] })) $("[data-action=meetup-share-ics]").hidden = false; } catch { /* no file sharing */ }
+}
+function renderMeetupForm(id) {
+  const m = id ? state.meetups.get(id) : null;
+  if (id && !m) return notFound("That Coffee & Chill morning isn't in this journal.");
+  const t = new Date(); const tomorrow = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1);
+  const last = [...state.meetups.values()].sort((a, b) => b.createdAt - a.createdAt)[0];
+  const v = m || { name: "Coffee & Chill", with: last?.with || "", date: isoDay(tomorrow), time: last?.time || "09:00", durationMin: last?.durationMin || 30, repeat: "", link: last?.link || "", notes: "" };
+  const back = m ? `#/together/${enc(m.id)}` : "#/together";
+  view().innerHTML = `
+    <a class="back" href="${back}">← ${m ? "Back" : "Coffee &amp; Chill"}</a>
+    <h1>${m ? "Edit morning" : "Plan a morning"}</h1>
+    <p class="sub">Only the day and time are needed.</p>
+    <form data-form="meetup" novalidate>
+      <div class="grid">
+        <div class="field"><label for="m-with">Who's joining?</label><input id="m-with" name="with" value="${esc(v.with)}" autocomplete="off" placeholder="e.g. Sam, or the Sunday crew"></div>
+        <div class="field"><label for="m-name">Call it</label><input id="m-name" name="name" value="${esc(v.name)}" autocomplete="off"></div>
+        <div class="field"><label for="m-date">Day</label><input id="m-date" name="date" type="date" required value="${esc(v.date)}"></div>
+        <div class="field"><label for="m-time">Time</label><input id="m-time" name="time" type="time" required value="${esc(v.time)}" aria-describedby="h-time"><span class="hint after" id="h-time">Your local time${localTZ() ? ` (${esc(localTZ().replace(/_/g, " "))})` : ""}</span></div>
+        <div class="field"><label for="m-dur">How long</label><select id="m-dur" name="durationMin">${DURATIONS.map((d) => `<option value="${d}"${d === v.durationMin ? " selected" : ""}>${d < 60 ? `${d} minutes` : d === 60 ? "1 hour" : `${d / 60} hours`}</option>`).join("")}</select></div>
+        <div class="field"><label for="m-rep">Repeats</label><select id="m-rep" name="repeat">${REPEATS.map(([r, n]) => `<option value="${r}"${r === v.repeat ? " selected" : ""}>${n}</option>`).join("")}</select></div>
+      </div>
+      <div class="field"><label for="m-link">Zoom link</label><input id="m-link" name="link" type="url" inputmode="url" value="${esc(v.link)}" autocomplete="off" placeholder="https://…zoom.us/j/…" aria-describedby="h-link"><span class="hint after" id="h-link">Paste the meeting link, or the whole Zoom invite and the link is picked out. Any https call link works.</span></div>
+      <div class="field"><label for="m-notes">Notes</label><textarea id="m-notes" name="notes" placeholder="e.g. Bring the new beans. Passcode is in the link.">${esc(v.notes)}</textarea></div>
+      <div id="form-error" class="note" role="alert" hidden></div>
+      <div class="actions-bar">
+        <button class="btn primary" type="submit">${m ? "Save changes" : "Save"}</button>
+        <a class="btn quiet" href="${back}">Cancel</a>
+      </div>
+    </form>`;
+  $("form[data-form=meetup]").dataset.id = m?.id || "";
+}
+/* Accept a bare link or a whole pasted invite; keep only an https URL. */
+function pickLink(text) {
+  const s = String(text || "").trim();
+  if (!s) return { link: "" };
+  const found = /^https:\/\//i.test(s) && !/\s/.test(s) ? s : (s.match(/https:\/\/[^\s<>"']+/i) || [])[0];
+  if (!found) return { error: /^http:\/\//i.test(s) ? "Use the https:// link." : "That doesn't look like a call link. It should start with https://" };
+  try { const u = new URL(found.replace(/[).,;]+$/, "")); return u.protocol === "https:" ? { link: u.href } : { error: "Use the https:// link." }; } catch { return { error: "That link isn't complete." }; }
+}
+async function saveMeetup(form) {
+  const f = new FormData(form); const s = (k) => String(f.get(k) || "").trim();
+  const errors = [];
+  const date = s("date"), time = s("time");
+  if (!parseDate(date)) errors.push(["m-date", "Pick a day."]);
+  if (!/^\d{2}:\d{2}$/.test(time)) errors.push(["m-time", "Pick a time."]);
+  const picked = pickLink(f.get("link"));
+  if (picked.error) errors.push(["m-link", picked.error]);
+  const box = $("#form-error");
+  form.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
+  if (errors.length) {
+    box.innerHTML = `<p><strong>Please fix ${errors.length === 1 ? "this" : "these"}:</strong></p><ul>${errors.map(([id, msg]) => `<li><a href="#${id}" data-focus="${id}">${esc(msg)}</a></li>`).join("")}</ul>`;
+    box.hidden = false;
+    errors.forEach(([id]) => document.getElementById(id).setAttribute("aria-invalid", "true"));
+    document.getElementById(errors[0][0]).focus();
+    return;
+  }
+  const prev = form.dataset.id ? state.meetups.get(form.dataset.id) : null;
+  const now = Date.now();
+  const dur = num(f.get("durationMin"));
+  const m = {
+    id: prev?.id || uid(), name: s("name").slice(0, 100) || "Coffee & Chill", with: s("with").slice(0, 200), date, time,
+    durationMin: DURATIONS.includes(dur) ? dur : 30, repeat: REPEATS.some((r) => r[0] === s("repeat")) ? s("repeat") : "",
+    link: picked.link, notes: String(f.get("notes") || "").trim().slice(0, 5000), tz: localTZ(),
+    seq: prev ? (prev.seq || 0) + 1 : 0, createdAt: prev?.createdAt || now, updatedAt: now,
+  };
+  try { await db.putMany({ meetups: [m] }); } catch (e) { box.innerHTML = `<p><strong>Couldn't save.</strong> ${esc(e.message || e)}</p>`; box.hidden = false; return; }
+  state.meetups.set(m.id, m);
+  await touched();
+  toast(prev ? "Changes saved. Update your calendar too." : "Saved. Now add it to your calendar.");
+  go(`#/together/${enc(m.id)}`);
+}
+const cleanMeetup = (m) => {
+  if (!m || typeof m !== "object" || !m.id || !parseDate(m.date) || !/^\d{2}:\d{2}$/.test(String(m.time))) return null;
+  const dur = numOrNull(m.durationMin);
+  return { id: str(m.id, 100), name: str(m.name, 100) || "Coffee & Chill", with: str(m.with, 200), date: m.date, time: m.time,
+    durationMin: DURATIONS.includes(dur) ? dur : 30, repeat: REPEATS.some((r) => r[0] === m.repeat) ? m.repeat : "",
+    link: pickLink(m.link).link || "", notes: str(m.notes, 5000), tz: /^[A-Za-z0-9_+\-/]{1,64}$/.test(String(m.tz || "")) ? m.tz : "",
+    seq: numOrNull(m.seq) || 0, createdAt: numOrNull(m.createdAt) || Date.now(), updatedAt: numOrNull(m.updatedAt) || Date.now() };
+};
+
+/* ----- Calendar file (iCalendar, RFC 5545) and invite text ----- */
+const icsEsc = (s) => String(s ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+function icsFold(line) {
+  const te = new TextEncoder(); const out = []; let cur = "";
+  for (const ch of line) {
+    if (te.encode(cur + ch).length > (out.length ? 74 : 75)) { out.push(cur); cur = ch; } else cur += ch;
+  }
+  out.push(cur);
+  return out.join("\r\n ");
+}
+const icsLocal = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+const icsUTC = (d) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+function icsFor(m) {
+  const start = occurrence(m, 0);
+  const rrule = { weekly: "FREQ=WEEKLY", fortnightly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY" }[m.repeat];
+  const desc = [m.link && `Join: ${m.link}`, m.notes].filter(Boolean).join("\n\n");
+  const lines = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Coffee Journal//Coffee and Chill//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${m.id}@coffee-journal`, `SEQUENCE:${m.seq || 0}`, `DTSTAMP:${icsUTC(new Date())}`,
+    // With a time zone name, calendars keep it at the same local time through daylight-saving changes.
+    m.tz ? `DTSTART;TZID=${m.tz}:${icsLocal(start)}` : `DTSTART:${icsLocal(start)}`,
+    `DURATION:PT${m.durationMin || 30}M`,
+    rrule && `RRULE:${rrule}`,
+    `SUMMARY:${icsEsc(meetupLabel(m))}`,
+    m.link && `LOCATION:${icsEsc(m.link)}`,
+    m.link && `URL;VALUE=URI:${m.link}`,
+    desc && `DESCRIPTION:${icsEsc(desc)}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsEsc(meetupLabel(m))} in 10 minutes`, "TRIGGER:-PT10M", "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR",
+  ].filter(Boolean);
+  return lines.map(icsFold).join("\r\n") + "\r\n";
+}
+const icsName = (m) => `coffee-and-chill-${m.date}.ics`;
+const icsFile = (m) => new File([icsFor(m)], icsName(m), { type: "text/calendar" });
+function meetupICS(m) {
+  if (!m) return;
+  download(new Blob([icsFor(m)], { type: "text/calendar" }), icsName(m));
+  toast("Calendar file saved. Open it to add it to your calendar.");
+}
+function inviteText(m) {
+  const start = nextOccurrence(m) || occurrence(m, 0);
+  const day = start.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const time = start.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+  const rep = { weekly: ", and every week after", fortnightly: ", and every 2 weeks after", monthly: ", and every month after" }[m.repeat] || "";
+  return [`${m.name || "Coffee & Chill"}? Grab a cuppa and join me ${day} at ${time}${rep}.`, m.link && `Zoom: ${m.link}`, m.notes].filter(Boolean).join("\n\n");
+}
+async function shareInvite(m, withFile) {
+  if (!m) return;
+  const data = withFile ? { files: [icsFile(m)], title: meetupLabel(m) } : { title: meetupLabel(m), text: inviteText(m) };
+  try { await navigator.share(data); } catch (e) { if (e.name !== "AbortError") { toast("Couldn't share. Try Copy invite instead."); } }
+}
+async function copyInvite(m) {
+  if (!m) return;
+  try { await navigator.clipboard.writeText(inviteText(m)); toast("Invite copied. Paste it into a message."); }
+  catch { toast("Couldn't copy. Select the details on this page instead."); }
+}
+
 /* ---------------- Backup, export, import ---------------- */
 function renderData() {
-  const nb = state.brews.length, nc = state.coffees.size, no = state.outings.length, any = nb + nc + no + state.equipment.size;
+  const nb = state.brews.length, nc = state.coffees.size, no = state.outings.length, nm = state.meetups.size, any = nb + nc + no + nm + state.equipment.size;
   view().innerHTML = `
     <h1>Backup &amp; privacy</h1>
     <p class="sub">Your journal is kept only in this browser, on this device. There's no account and no cloud copy, and nothing is ever sent anywhere.</p>
     <div class="panel">
       <h3>Where your journal is</h3>
       <ul class="status-list">
-        <li>${plural(nb, "brew")}, ${plural(nc, "coffee")} and ${no} bought out, in this browser.</li>
+        <li>${plural(nb, "brew")}, ${plural(nc, "coffee")}, ${no} bought out and ${plural(nm, "Coffee &amp; Chill morning")}, in this browser.</li>
         <li>Last backup: <strong>${state.meta.lastExportAt ? esc(new Date(state.meta.lastExportAt).toLocaleString()) : "never"}</strong>.</li>
         <li id="persist-status">Checking whether this browser will keep your journal…</li>
         <li>${isInstalled() ? "Opened from your Home Screen." : "Opened in a browser tab. Installing it helps it stay put."}</li>
@@ -828,7 +1112,7 @@ function renderData() {
     <h2>Back up</h2>
     <div class="panel">
       <h3>Full backup (JSON)</h3>
-      <p>Everything: brews, coffees, saved recipes, equipment and the bought-out tally. Import it here, in this or another browser, to get it all back.</p>
+      <p>Everything: brews, coffees, saved recipes, equipment, the bought-out tally and your Coffee &amp; Chill mornings. Import it here, in this or another browser, to get it all back.</p>
       <div class="row"><button class="btn primary" type="button" data-action="export-json"${any ? "" : " disabled"}>Save backup</button>
       <button class="btn" type="button" data-action="share-json" hidden>Share backup…</button></div>
     </div>
@@ -855,7 +1139,7 @@ function renderData() {
 
     <h2>Start over</h2>
     <div class="panel">
-      <p>Delete every brew, coffee, recipe, piece of equipment and bought-out tally from this browser. This can't be undone, so save a backup first.</p>
+      <p>Delete every brew, coffee, recipe, piece of equipment, bought-out tally and Coffee &amp; Chill morning from this browser. This can't be undone, so save a backup first.</p>
       <div class="row"><button class="btn danger" type="button" data-action="clear-all"${any ? "" : " disabled"}>Delete everything…</button></div>
     </div>
 
@@ -874,8 +1158,8 @@ function renderData() {
 const stamp = () => today();
 function backupBlob() {
   const data = {
-    format: BACKUP_FORMAT, version: 2, exportedAt: new Date().toISOString(),
-    coffees: [...state.coffees.values()], brews: state.brews, equipment: [...state.equipment.values()], outings: state.outings,
+    format: BACKUP_FORMAT, version: 3, exportedAt: new Date().toISOString(),
+    coffees: [...state.coffees.values()], brews: state.brews, equipment: [...state.equipment.values()], outings: state.outings, meetups: [...state.meetups.values()],
   };
   return new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
 }
@@ -957,7 +1241,7 @@ function cleanBrew(b) {
     id: str(b.id, 100), date: b.date, coffeeId: str(b.coffeeId, 100), method: methodOk(b.method), equipmentId: str(b.equipmentId, 100), methodOther: str(b.methodOther, 100),
     ...cleanRecipe(b), rating: rating >= 1 && rating <= 5 ? Math.round(rating) : null,
     flavours: Array.isArray(b.flavours) ? b.flavours.map((f) => str(f, 60)).filter(Boolean).slice(0, 40) : [],
-    notes: str(b.notes, 10000), createdAt: numOrNull(b.createdAt) || Date.now(), updatedAt: numOrNull(b.updatedAt) || Date.now(),
+    notes: str(b.notes, 10000), meetupId: str(b.meetupId, 100), createdAt: numOrNull(b.createdAt) || Date.now(), updatedAt: numOrNull(b.updatedAt) || Date.now(),
   };
 }
 const cleanEquipment = (e) => (e && e.id && e.name ? { id: str(e.id, 100), name: str(e.name, 100), type: methodOk(e.type), createdAt: numOrNull(e.createdAt) || Date.now() } : null);
@@ -969,12 +1253,13 @@ async function importFile(file) {
   if (!data || data.format !== BACKUP_FORMAT || !Array.isArray(data.brews) || !Array.isArray(data.coffees)) {
     toast("That file isn't a Coffee Journal backup."); return;
   }
-  const raw = { coffees: data.coffees, brews: data.brews, equipment: Array.isArray(data.equipment) ? data.equipment : [], outings: Array.isArray(data.outings) ? data.outings : [] };
-  const clean = { coffees: raw.coffees.map(cleanCoffee), brews: raw.brews.map(cleanBrew), equipment: raw.equipment.map(cleanEquipment), outings: raw.outings.map(cleanOuting) };
+  const arr = (x) => (Array.isArray(x) ? x : []);
+  const raw = { coffees: data.coffees, brews: data.brews, equipment: arr(data.equipment), outings: arr(data.outings), meetups: arr(data.meetups) };
+  const clean = { coffees: raw.coffees.map(cleanCoffee), brews: raw.brews.map(cleanBrew), equipment: raw.equipment.map(cleanEquipment), outings: raw.outings.map(cleanOuting), meetups: raw.meetups.map(cleanMeetup) };
   let skipped = 0;
   for (const k of Object.keys(clean)) { const before = clean[k].length; clean[k] = clean[k].filter(Boolean); skipped += before - clean[k].length; }
   const replacing = clean.brews.filter((b) => state.brews.some((x) => x.id === b.id)).length;
-  const msg = `Import ${plural(clean.brews.length, "brew")}, ${plural(clean.coffees.length, "coffee")}, ${plural(clean.equipment.length, "piece")} of equipment and ${clean.outings.length} bought out from this backup?` +
+  const msg = `Import ${plural(clean.brews.length, "brew")}, ${plural(clean.coffees.length, "coffee")}, ${plural(clean.equipment.length, "piece")} of equipment, ${clean.outings.length} bought out and ${plural(clean.meetups.length, "Coffee & Chill morning")} from this backup?` +
     (replacing ? `\n\n${plural(replacing, "brew is", "brews are")} already here and will be replaced by the backup's copy.` : "") +
     (skipped ? `\n\n${plural(skipped, "unreadable entry", "unreadable entries")} will be skipped.` : "");
   if (!confirm(msg)) return;
@@ -1040,13 +1325,25 @@ document.addEventListener("click", async (e) => {
     await db.putMany({ coffees: changed }); await db.del("equipment", eq.id);
     changed.forEach((c) => state.coffees.set(c.id, c)); state.equipment.delete(eq.id);
     await touched(); toast("Equipment removed"); render.focus = false; render();
+  } else if (action === "meetup-ics") meetupICS(state.meetups.get(btn.dataset.id));
+  else if (action === "meetup-share") shareInvite(state.meetups.get(btn.dataset.id), false);
+  else if (action === "meetup-share-ics") shareInvite(state.meetups.get(btn.dataset.id), true);
+  else if (action === "meetup-copy") copyInvite(state.meetups.get(btn.dataset.id));
+  else if (action === "delete-meetup") {
+    const m = state.meetups.get(btn.dataset.id);
+    if (!m || !confirm(`Delete ${meetupLabel(m)}? Brews you logged for it stay. If you added it to your calendar, delete it there too.`)) return;
+    const linked = state.brews.filter((b) => b.meetupId === m.id).map((b) => ({ ...b, meetupId: "" }));
+    await db.putMany({ brews: linked }); await db.del("meetups", m.id);
+    linked.forEach((b) => { const i = state.brews.findIndex((x) => x.id === b.id); state.brews[i] = b; });
+    state.meetups.delete(m.id);
+    await touched(); toast("Deleted"); go("#/together");
   } else if (action === "delete-out") {
     await db.del("outings", btn.dataset.id);
     state.outings = state.outings.filter((o) => o.id !== btn.dataset.id);
     await touched(); toast("Removed"); render.focus = false; render();
   } else if (action === "clear-all") {
-    const n = state.brews.length + state.coffees.size + state.outings.length + state.equipment.size;
-    if (!confirm(`Delete everything in this journal (${plural(state.brews.length, "brew")}, ${plural(state.coffees.size, "coffee")}, ${state.outings.length} bought out) from this browser?\n\nThis can't be undone. If you might want it later, cancel and save a backup first.`) || !n) return;
+    const n = state.brews.length + state.coffees.size + state.outings.length + state.equipment.size + state.meetups.size;
+    if (!confirm(`Delete everything in this journal (${plural(state.brews.length, "brew")}, ${plural(state.coffees.size, "coffee")}, ${state.outings.length} bought out, ${plural(state.meetups.size, "Coffee & Chill morning")}) from this browser?\n\nThis can't be undone. If you might want it later, cancel and save a backup first.`) || !n) return;
     await db.clearAll();
     await load();
     ui.q = ui.coffee = ui.method = ""; ui.favOnly = false;
@@ -1087,7 +1384,7 @@ document.addEventListener("submit", (e) => {
   const form = e.target;
   const handlers = {
     filters: null, "coffee-filters": null,
-    brew: saveBrew, coffee: saveCoffee, recipe: saveRecipe, out: logOut,
+    brew: saveBrew, coffee: saveCoffee, recipe: saveRecipe, out: logOut, meetup: saveMeetup,
     "add-recipe": (f) => go(`#/coffee/${enc(f.dataset.id)}/recipe/${enc(f.key.value)}`),
     equipment: async (f) => {
       const name = f.name.value.trim(); if (!name) { f.name.focus(); return; }
@@ -1099,6 +1396,13 @@ document.addEventListener("submit", (e) => {
     },
   };
   if (form.dataset.form in handlers) { e.preventDefault(); handlers[form.dataset.form]?.(form); }
+});
+document.addEventListener("paste", (e) => {
+  if (e.target.id !== "m-link") return;
+  const text = e.clipboardData?.getData("text") || "";
+  if (!/\s/.test(text.trim())) return;
+  const { link } = pickLink(text);
+  if (link) { e.preventDefault(); e.target.value = link; toast("Picked the link out of the invite"); }
 });
 window.addEventListener("hashchange", render);
 
