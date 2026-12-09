@@ -1,5 +1,5 @@
 /* Coffee Journal. Plain JavaScript, no libraries, no network.
-   Your brews and coffees are kept in IndexedDB, in this browser only. */
+   Everything you log is kept in IndexedDB, in this browser only. */
 "use strict";
 
 const METHODS = [
@@ -11,22 +11,24 @@ const METHODS = [
   ["coldbrew", "Cold brew"],
   ["other", "Other"],
 ];
+const ROAST_LEVELS = ["Light", "Medium-light", "Medium", "Medium-dark", "Dark"];
 const FLAVOURS = ["Chocolate", "Caramel", "Nutty", "Brown sugar", "Honey", "Berry", "Citrus",
   "Stone fruit", "Tropical", "Floral", "Tea-like", "Spice", "Earthy", "Juicy", "Bright", "Bitter", "Sour"];
+const RECIPE_FIELDS = ["dose", "water", "grind", "temp", "tempUnit", "timeSec", "steepHours", "steepWhere", "dilution"];
+const OUT_CHEERS = ["Logged. Enjoy it!", "One for the tally. Enjoy!", "Noted. Someone else did the dishes.", "Logged. Treat yourself.", "Counted. Hope it's a good one."];
 const BACKUP_FORMAT = "coffee-journal-backup";
 const NUDGE_DAYS = 7;
 
 /* ---------------- IndexedDB ---------------- */
+const STORES = ["brews", "coffees", "equipment", "outings", "meta"];
 const db = {
   handle: null,
   open() {
     return new Promise((resolve, reject) => {
-      const req = indexedDB.open("coffee-journal", 1);
+      const req = indexedDB.open("coffee-journal", 2);
       req.onupgradeneeded = () => {
         const d = req.result;
-        if (!d.objectStoreNames.contains("brews")) d.createObjectStore("brews", { keyPath: "id" });
-        if (!d.objectStoreNames.contains("coffees")) d.createObjectStore("coffees", { keyPath: "id" });
-        if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta");
+        for (const s of STORES) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, s === "meta" ? undefined : { keyPath: "id" });
       };
       req.onsuccess = () => { this.handle = req.result; resolve(); };
       req.onerror = () => reject(req.error);
@@ -54,32 +56,30 @@ const db = {
     }));
   },
   setMeta(key, value) { return this.run(["meta"], "readwrite", (tx) => { tx.objectStore("meta").put(value, key); }); },
-  put(store, value) { return this.run([store], "readwrite", (tx) => { tx.objectStore(store).put(value); }); },
   del(store, id) { return this.run([store], "readwrite", (tx) => { tx.objectStore(store).delete(id); }); },
-  putMany(coffees, brews) {
-    return this.run(["coffees", "brews"], "readwrite", (tx) => {
-      coffees.forEach((c) => tx.objectStore("coffees").put(c));
-      brews.forEach((b) => tx.objectStore("brews").put(b));
-    });
+  /* puts: { storeName: [records] } in one transaction */
+  putMany(puts) {
+    const stores = Object.keys(puts).filter((k) => puts[k].length);
+    if (!stores.length) return Promise.resolve();
+    return this.run(stores, "readwrite", (tx) => { stores.forEach((s) => puts[s].forEach((v) => tx.objectStore(s).put(v))); });
   },
-  clearAll() {
-    return this.run(["coffees", "brews", "meta"], "readwrite", (tx) => {
-      tx.objectStore("coffees").clear(); tx.objectStore("brews").clear(); tx.objectStore("meta").clear();
-    });
-  },
+  clearAll() { return this.run(STORES, "readwrite", (tx) => { STORES.forEach((s) => tx.objectStore(s).clear()); }); },
 };
 
 /* ---------------- State ---------------- */
-const state = { brews: [], coffees: new Map(), meta: {} };
-const ui = { q: "", coffee: "", method: "" };
+const state = { brews: [], coffees: new Map(), equipment: new Map(), outings: [], meta: {} };
+const ui = { q: "", coffee: "", method: "", sort: "rank", favOnly: false };
 
 async function load() {
-  const [brews, coffees, lastExportAt, lastChangeAt] = await Promise.all([
-    db.all("brews"), db.all("coffees"), db.getMeta("lastExportAt"), db.getMeta("lastChangeAt"),
+  const [brews, coffees, equipment, outings, lastExportAt, lastChangeAt, installDismissed] = await Promise.all([
+    db.all("brews"), db.all("coffees"), db.all("equipment"), db.all("outings"),
+    db.getMeta("lastExportAt"), db.getMeta("lastChangeAt"), db.getMeta("installDismissed"),
   ]);
   state.brews = brews.sort(byNewest);
   state.coffees = new Map(coffees.map((c) => [c.id, c]));
-  state.meta = { lastExportAt: lastExportAt || 0, lastChangeAt: lastChangeAt || 0 };
+  state.equipment = new Map(equipment.map((e) => [e.id, e]));
+  state.outings = outings.sort((a, b) => b.at - a.at);
+  state.meta = { lastExportAt: lastExportAt || 0, lastChangeAt: lastChangeAt || 0, installDismissed: !!installDismissed };
 }
 async function touched() {
   const now = Date.now();
@@ -95,11 +95,31 @@ function byNewest(a, b) {
 const $ = (sel, root = document) => root.querySelector(sel);
 const view = () => document.getElementById("view");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const enc = encodeURIComponent;
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const pad = (n) => String(n).padStart(2, "0");
-const methodName = (b) => b.method === "other" ? (b.methodOther || "Other") : (METHODS.find((m) => m[0] === b.method)?.[1] || "Other");
+const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => isoDay(new Date());
+const plural = (n, word, many = word + "s") => `${n} ${n === 1 ? word : many}`;
+const methodLabel = (type) => METHODS.find((m) => m[0] === type)?.[1] || "Other";
+
+/* A "recipe key" says which way a coffee was brewed: a built-in method ("m:espresso")
+   or a piece of the user's own equipment ("eq:<id>"). Each coffee keeps one saved recipe per key. */
+const brewKey = (b) => (b.equipmentId && state.equipment.has(b.equipmentId) ? `eq:${b.equipmentId}` : `m:${b.method || "other"}`);
+function keyType(key) {
+  if (key?.startsWith("eq:")) return state.equipment.get(key.slice(3))?.type || "other";
+  return key?.startsWith("m:") ? key.slice(2) : "other";
+}
+function keyName(key) {
+  if (key?.startsWith("eq:")) { const e = state.equipment.get(key.slice(3)); return e ? e.name : "Removed equipment"; }
+  return methodLabel(keyType(key));
+}
+function methodName(b) {
+  const e = b.equipmentId && state.equipment.get(b.equipmentId);
+  if (e) return e.name;
+  return b.method === "other" ? (b.methodOther || "Other") : methodLabel(b.method);
+}
 const coffeeOf = (b) => state.coffees.get(b.coffeeId);
 const coffeeName = (b) => coffeeOf(b)?.name || "Unknown coffee";
 
@@ -116,32 +136,35 @@ function fmtDate(s, long) {
 }
 function ratio(dose, water) {
   if (!dose || !water) return "";
-  const r = water / dose;
-  return "1:" + r.toFixed(1).replace(/\.0$/, "");
+  return "1:" + (water / dose).toFixed(1).replace(/\.0$/, "");
 }
 function fmtTime(sec) {
   if (sec == null || sec === "") return "";
   return `${Math.floor(sec / 60)}:${pad(Math.round(sec % 60))}`;
 }
-function fmtTemp(b) { return b.temp != null ? `${b.temp}°${b.tempUnit === "F" ? "F" : "C"}` : ""; }
-function fmtG(n) { return n != null ? `${n} g` : ""; }
-function stars(r, label = true) {
-  if (!r) return label ? `<span class="score muted">Not rated</span>` : "";
+const fmtTemp = (r) => (r.temp != null ? `${r.temp}°${r.tempUnit === "F" ? "F" : "C"}` : "");
+const fmtG = (n) => (n != null ? `${n} g` : "");
+const fmtSteep = (r) => (r.steepHours != null ? `${r.steepHours} h${r.steepWhere ? (r.steepWhere === "fridge" ? " in the fridge" : " at room temp") : ""}` : "");
+const fmtDilution = (r) => (r.dilution != null ? (r.dilution === 0 ? "Undiluted" : `1:${r.dilution} with water`) : "");
+function stars(r, { none = "Not rated", label = "Rated" } = {}) {
+  if (!r) return `<span class="score muted">${none}</span>`;
+  const n = Math.round(r);
   let dots = "";
-  for (let i = 1; i <= 5; i++) dots += `<span class="${i <= r ? "on" : "off"}" aria-hidden="true">●</span>`;
-  return `<span class="score">${dots}<span class="sr">Rated ${r} out of 5</span></span>`;
+  for (let i = 1; i <= 5; i++) dots += `<span class="${i <= n ? "on" : "off"}" aria-hidden="true">●</span>`;
+  return `<span class="score">${dots}<span class="sr">${label} ${n} out of 5</span></span>`;
 }
 function daysOffRoast(b) {
   const roast = parseDate(coffeeOf(b)?.roastDate), brewed = parseDate(b.date);
   if (!roast || !brewed) return "";
   const days = Math.round((brewed - roast) / 86400000);
-  return days >= 0 ? `${days} day${days === 1 ? "" : "s"} off roast` : "";
+  return days >= 0 ? `${plural(days, "day")} off roast` : "";
 }
 function avgRating(brews) {
   const rated = brews.filter((b) => b.rating);
-  if (!rated.length) return null;
-  return rated.reduce((s, b) => s + b.rating, 0) / rated.length;
+  return rated.length ? rated.reduce((s, b) => s + b.rating, 0) / rated.length : null;
 }
+const brewsOf = (coffeeId) => state.brews.filter((b) => b.coffeeId === coffeeId);
+const recipeSummary = (r) => [fmtG(r.dose) && `${r.dose} g in`, fmtG(r.water) && `${r.water} g out`, ratio(r.dose, r.water), r.grind, fmtTemp(r), fmtTime(r.timeSec), fmtSteep(r), r.dilution != null ? fmtDilution(r) : ""].filter(Boolean).join(" · ");
 let toastTimer;
 function toast(msg) {
   const t = document.getElementById("toast");
@@ -150,8 +173,14 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.classList.remove("show"); t.textContent = ""; }, 3500);
 }
 function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+function ratingField(name, value, legend) {
+  return `<fieldset class="stars bare"><legend>${legend}</legend>
+    ${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="${name}" value="${n}"${value === n ? " checked" : ""}><span>${n}<span class="sr"> out of 5</span></span></label>`).join("")}
+    <label><input type="radio" name="${name}" value=""${!value ? " checked" : ""}><span>None</span></label></fieldset>`;
+}
+const fact = (label, value) => (value || value === 0 ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : "");
 
-/* ---------------- Storage safety ---------------- */
+/* ---------------- Storage safety and install ---------------- */
 let persistAsked = false;
 async function askToPersist() {
   if (persistAsked || !navigator.storage?.persist) return;
@@ -159,11 +188,23 @@ async function askToPersist() {
   try { if (!(await navigator.storage.persisted())) await navigator.storage.persist(); } catch { /* not supported */ }
 }
 const isInstalled = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); installPrompt = e;
+  if (["brews", "data"].includes(route().name) && db.handle) { render.focus = false; render(); }
+});
+window.addEventListener("appinstalled", () => { installPrompt = null; toast("Installed. Open it from your Home Screen."); });
+function installNote() {
+  if (!installPrompt || isInstalled() || state.meta.installDismissed) return "";
+  return `<div class="note" role="note"><p><strong>Install Coffee Journal?</strong> It opens like an app, works offline, and the browser is less likely to clear your journal.</p>
+    <div class="row"><button class="btn small primary" type="button" data-action="install">Install</button><button class="btn small quiet" type="button" data-action="dismiss-install">Not now</button></div></div>`;
+}
 function needsBackup() {
-  if (!state.brews.length) return false;
+  const count = state.brews.length + state.outings.length;
+  if (!count) return false;
   const { lastExportAt, lastChangeAt } = state.meta;
   if (lastExportAt && lastChangeAt <= lastExportAt) return false;
-  const since = lastExportAt || Math.min(...state.brews.map((b) => b.createdAt || Date.now()));
+  const since = lastExportAt || Math.min(...[...state.brews, ...state.outings].map((b) => b.createdAt || b.at || Date.now()));
   return state.brews.length >= 5 || Date.now() - since > NUDGE_DAYS * 86400000;
 }
 function backupNote() {
@@ -176,44 +217,57 @@ function backupNote() {
 }
 
 /* ---------------- Router ---------------- */
-function route() {
-  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
-  return { name: parts[0] || "brews", id: parts[1] ? decodeURIComponent(parts[1]) : null, sub: parts[2] || null };
-}
+const route = () => {
+  const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  return { name: p[0] || "brews", p };
+};
 function render() {
-  const r = route();
-  const tab = { brews: "brews", new: "brews", brew: "brews", coffees: "coffees", coffee: "coffees", data: "data" }[r.name] || "brews";
+  const { name, p } = route();
+  const tab = { brews: "brews", new: "brews", brew: "brews", coffees: "coffees", coffee: "coffees", out: "out", data: "data" }[name] || "brews";
   document.querySelectorAll(".tabs a").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
-  const pages = {
-    brews: renderBrews,
-    new: () => renderForm(null, r.id === "from" ? r.sub : null),
-    brew: () => (r.sub === "edit" ? renderForm(r.id) : renderBrew(r.id)),
-    coffees: renderCoffees,
-    coffee: () => (r.sub === "edit" ? renderCoffeeForm(r.id) : renderCoffee(r.id)),
-    data: renderData,
-  };
-  (pages[r.name] || renderBrews)();
+  if (name === "new") renderForm({ fromId: p[1] === "from" ? p[2] : null, recipe: p[1] === "recipe" ? { coffeeId: p[2], key: p[3] } : null });
+  else if (name === "brew") p[2] === "edit" ? renderForm({ editId: p[1] }) : renderBrew(p[1]);
+  else if (name === "coffees") renderCoffees();
+  else if (name === "coffee") {
+    if (p[1] === "new") renderCoffeeForm(null);
+    else if (p[2] === "edit") renderCoffeeForm(p[1]);
+    else if (p[2] === "recipe") renderRecipeForm(p[1], p[3]);
+    else renderCoffee(p[1]);
+  } else if (name === "out") renderOut();
+  else if (name === "data") renderData();
+  else renderBrews();
   const h1 = $("h1", view());
-  if (h1) { document.title = `${h1.textContent} · Coffee Journal`; }
-  if (render.focus) { (h1 || view()).setAttribute("tabindex", "-1"); (h1 || view()).focus({ preventScroll: false }); window.scrollTo(0, 0); }
+  if (h1) document.title = `${h1.textContent} · Coffee Journal`;
+  if (render.focus) { (h1 || view()).setAttribute("tabindex", "-1"); (h1 || view()).focus(); window.scrollTo(0, 0); }
   render.focus = true;
+}
+function notFound(msg) {
+  view().innerHTML = `<h1>Not found</h1><p>${esc(msg)}</p><p><a class="btn" href="#/brews">Back to brews</a></p>`;
+}
+
+/* ---------------- Method options (built-in + the user's equipment) ---------------- */
+function methodOptions(selected, { forFilter = false } = {}) {
+  const eq = [...state.equipment.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const opt = (v, label) => `<option value="${esc(v)}"${selected === v ? " selected" : ""}>${esc(label)}</option>`;
+  return (eq.length ? `<optgroup label="Your equipment">${eq.map((e) => opt(`eq:${e.id}`, `${e.name} (${methodLabel(e.type)})`)).join("")}</optgroup>` : "") +
+    `<optgroup label="Methods">${METHODS.map(([v, n]) => opt(`m:${v}`, forFilter ? `${n} (all)` : n)).join("")}</optgroup>` +
+    (forFilter ? "" : `<option value="__neweq"${selected === "__neweq" ? " selected" : ""}>Name your own equipment…</option>`);
 }
 
 /* ---------------- Brews list ---------------- */
 function renderBrews() {
   const coffeeOpts = [...state.coffees.values()].sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => `<option value="${esc(c.id)}"${ui.coffee === c.id ? " selected" : ""}>${esc(c.name)}</option>`).join("");
-  const methodOpts = METHODS.map(([v, n]) => `<option value="${v}"${ui.method === v ? " selected" : ""}>${n}</option>`).join("");
   view().innerHTML = `
     <div class="head"><div><h1>Brews</h1><p class="sub">Saved only in this browser, on this device. <a href="#/data">Backup &amp; privacy</a></p></div></div>
-    ${backupNote()}
+    ${installNote()}${backupNote()}
     ${state.brews.length ? `
     <form class="filters" role="search" aria-label="Find brews" data-form="filters">
       <div class="field search"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="${esc(ui.q)}" placeholder="Coffee, roaster, notes…" autocomplete="off"></div>
       <div class="field"><label for="f-coffee">Coffee</label><select id="f-coffee" name="coffee"><option value="">All coffees</option>${coffeeOpts}</select></div>
-      <div class="field"><label for="f-method">Method</label><select id="f-method" name="method"><option value="">All methods</option>${methodOpts}</select></div>
+      <div class="field"><label for="f-method">Method</label><select id="f-method" name="method"><option value="">All methods</option>${methodOptions(ui.method, { forFilter: true })}</select></div>
     </form>
     <p class="count" id="count" role="status"></p>
     <div id="results"></div>` : `
@@ -222,30 +276,31 @@ function renderBrews() {
 }
 function matches(b) {
   if (ui.coffee && b.coffeeId !== ui.coffee) return false;
-  if (ui.method && b.method !== ui.method) return false;
+  if (ui.method.startsWith("eq:") && brewKey(b) !== ui.method) return false;
+  if (ui.method.startsWith("m:") && b.method !== ui.method.slice(2)) return false;
   if (!ui.q.trim()) return true;
   const c = coffeeOf(b) || {};
-  const hay = [c.name, c.roaster, c.origin, methodName(b), b.grind, b.notes, (b.flavours || []).join(" "), fmtDate(b.date)].join(" ").toLowerCase();
+  const hay = [c.name, c.roaster, c.origin, c.roastLevel, methodName(b), methodLabel(b.method), b.grind, b.notes, (b.flavours || []).join(" "), fmtDate(b.date)].join(" ").toLowerCase();
   return ui.q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
 }
 function brewCard(b) {
   const c = coffeeOf(b);
-  const bits = [methodName(b), ratio(b.dose, b.water), fmtTime(b.timeSec)].filter(Boolean).join(" · ");
+  const bits = [methodName(b), ratio(b.dose, b.water), b.method === "coldbrew" ? fmtSteep(b) : fmtTime(b.timeSec)].filter(Boolean).join(" · ");
   return `<li class="card">
     <div>
-      <h3><a href="#/brew/${encodeURIComponent(b.id)}">${esc(coffeeName(b))}</a></h3>
+      <h3><a href="#/brew/${enc(b.id)}">${esc(coffeeName(b))}</a></h3>
       <p class="meta">${esc(fmtDate(b.date))}${c?.roaster ? ` · ${esc(c.roaster)}` : ""}</p>
       <p class="meta">${esc(bits)}</p>
       ${(b.flavours || []).length ? `<div>${b.flavours.map((f) => `<span class="tag">${esc(f)}</span>`).join("")}</div>` : ""}
     </div>
-    <div class="side">${stars(b.rating)}<a class="btn small" href="#/new/from/${encodeURIComponent(b.id)}" aria-label="Brew again: ${esc(coffeeName(b))}, ${esc(methodName(b))}, ${esc(fmtDate(b.date))}">Brew again</a></div>
+    <div class="side">${stars(b.rating)}<a class="btn small" href="#/new/from/${enc(b.id)}" aria-label="Brew again: ${esc(coffeeName(b))}, ${esc(methodName(b))}, ${esc(fmtDate(b.date))}">Brew again</a></div>
   </li>`;
 }
 function renderResults() {
   const list = state.brews.filter(matches);
   const filtered = ui.q || ui.coffee || ui.method;
   $("#count").textContent = !list.length ? "No brews match."
-    : filtered ? `${list.length} of ${state.brews.length} brews` : `${list.length} brew${list.length === 1 ? "" : "s"}`;
+    : filtered ? `${list.length} of ${plural(state.brews.length, "brew")}` : plural(list.length, "brew");
   $("#results").innerHTML = list.length
     ? `<ul class="list">${list.map(brewCard).join("")}</ul>`
     : `<div class="empty"><p>Nothing matches that search.</p><button class="btn" type="button" data-action="clear-filters">Clear search and filters</button></div>`;
@@ -256,72 +311,83 @@ function renderBrew(id) {
   const b = state.brews.find((x) => x.id === id);
   if (!b) return notFound("That brew isn't in this journal.");
   const c = coffeeOf(b) || {};
-  const fact = (label, value) => value ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : "";
+  const cold = b.method === "coldbrew";
+  const e = b.equipmentId && state.equipment.get(b.equipmentId);
   view().innerHTML = `
     <a class="back" href="#/brews">← All brews</a>
-    <div class="head"><div><h1>${esc(coffeeName(b))}</h1><p class="sub">${esc(methodName(b))} · ${esc(fmtDate(b.date, true))}</p></div>${stars(b.rating)}</div>
+    <div class="head"><div><h1>${esc(coffeeName(b))}</h1><p class="sub">${esc(methodName(b))}${e ? ` (${esc(methodLabel(e.type))})` : ""} · ${esc(fmtDate(b.date, true))}</p></div>${stars(b.rating)}</div>
     <div class="row">
-      <a class="btn primary" href="#/new/from/${encodeURIComponent(b.id)}">Brew again</a>
-      <a class="btn" href="#/brew/${encodeURIComponent(b.id)}/edit">Edit</a>
+      <a class="btn primary" href="#/new/from/${enc(b.id)}">Brew again</a>
+      <a class="btn" href="#/brew/${enc(b.id)}/edit">Edit</a>
       <button class="btn danger" type="button" data-action="delete-brew" data-id="${esc(b.id)}">Delete</button>
     </div>
     <h2>Recipe</h2>
     <dl class="facts">
-      ${fact("Dose", fmtG(b.dose))}${fact("Water", fmtG(b.water))}${fact("Ratio", ratio(b.dose, b.water))}
-      ${fact("Grind", b.grind)}${fact("Water temp", fmtTemp(b))}${fact("Brew time", fmtTime(b.timeSec))}
+      ${fact("Dose", fmtG(b.dose))}${fact(cold ? "Water" : "Water", fmtG(b.water))}${fact("Ratio", ratio(b.dose, b.water))}${fact("Grind", b.grind)}
+      ${cold ? fact("Steep", fmtSteep(b)) + fact("Dilution", fmtDilution(b)) : fact("Water temp", fmtTemp(b)) + fact("Brew time", fmtTime(b.timeSec))}
     </dl>
     <h2>Coffee</h2>
     <dl class="facts">
-      ${fact("Coffee", c.name)}${fact("Roaster", c.roaster)}${fact("Origin", c.origin)}
+      ${fact("Coffee", c.name)}${fact("Roaster", c.roaster)}${fact("Origin", c.origin)}${fact("Roast", c.roastLevel)}
       ${fact("Roasted", c.roastDate ? fmtDate(c.roastDate) : "")}${fact("Age", daysOffRoast(b))}
     </dl>
-    ${c.id ? `<p><a href="#/coffee/${encodeURIComponent(c.id)}">All brews of this coffee</a></p>` : ""}
+    ${c.id ? `<p><a href="#/coffee/${enc(c.id)}">This coffee's page: saved recipes and all its brews</a></p>` : ""}
     <h2>Tasting</h2>
     ${(b.flavours || []).length ? `<p>${b.flavours.map((f) => `<span class="tag">${esc(f)}</span>`).join("")}</p>` : ""}
     ${b.notes ? `<div class="notes">${esc(b.notes)}</div>` : `<p class="muted">No tasting notes.</p>`}`;
 }
-function notFound(msg) {
-  view().innerHTML = `<h1>Not found</h1><p>${esc(msg)}</p><p><a class="btn" href="#/brews">Back to brews</a></p>`;
-}
 
-/* ---------------- Brew form (new, edit, brew again) ---------------- */
-function renderForm(editId, fromId) {
+/* ---------------- Brew form (new, edit, brew again, from a saved recipe) ---------------- */
+function renderForm({ editId, fromId, recipe }) {
   const editing = editId ? state.brews.find((x) => x.id === editId) : null;
   if (editId && !editing) return notFound("That brew isn't in this journal.");
   const source = fromId ? state.brews.find((x) => x.id === fromId) : null;
   const last = state.brews[0];
-  let b;
-  if (editing) b = { ...editing };
-  else if (source) b = { coffeeId: source.coffeeId, method: source.method, methodOther: source.methodOther, dose: source.dose, water: source.water,
-    grind: source.grind, temp: source.temp, tempUnit: source.tempUnit, timeSec: source.timeSec, date: today() };
-  else b = { coffeeId: last?.coffeeId, method: last?.method || "pourover", methodOther: last?.methodOther, tempUnit: last?.tempUnit || "C", date: today() };
-  if (b.coffeeId && !state.coffees.has(b.coffeeId)) b.coffeeId = "";
-
   const coffees = [...state.coffees.values()].sort((a, c) => a.name.localeCompare(c.name));
-  const hasCoffees = coffees.length > 0;
-  const selected = hasCoffees ? (b.coffeeId || coffees[0].id) : "__new";
+
+  // Which coffee and which method/equipment, then the recipe values to start from.
+  let coffeeId, key, values = {}, intro;
+  if (editing) {
+    coffeeId = editing.coffeeId; key = brewKey(editing); values = editing;
+  } else if (source || recipe) {
+    coffeeId = source ? source.coffeeId : recipe.coffeeId;
+    key = source ? brewKey(source) : recipe.key;
+    const saved = state.coffees.get(coffeeId)?.recipes?.[key];
+    values = saved || source || {};
+    intro = saved ? `Starting from your saved ${keyName(key)} recipe for ${state.coffees.get(coffeeId)?.name}. Change anything, then save.`
+      : source ? `Recipe copied from your ${methodName(source)} of ${fmtDate(source.date)}. Change anything, then save.`
+      : `A new ${keyName(key)} brew of ${state.coffees.get(coffeeId)?.name || "this coffee"}.`;
+  } else {
+    coffeeId = last?.coffeeId; key = last ? brewKey(last) : "m:pourover";
+    const saved = state.coffees.get(coffeeId)?.recipes?.[key];
+    if (saved) { values = saved; intro = `Filled in from your saved ${keyName(key)} recipe. Change anything, then save.`; }
+  }
+  if (!state.coffees.has(coffeeId)) coffeeId = coffees[0]?.id || "__new";
+  if (key.startsWith("eq:") && !state.equipment.has(key.slice(3))) key = "m:other";
+  const v = { tempUnit: last?.tempUnit || "C", ...values };
   const title = editing ? "Edit brew" : source ? "Brew again" : "Log a brew";
-  const flavours = [...new Set([...FLAVOURS, ...(b.flavours || [])])];
-  const picked = new Set(b.flavours || []);
-  const min = b.timeSec != null ? Math.floor(b.timeSec / 60) : "";
-  const sec = b.timeSec != null ? Math.round(b.timeSec % 60) : "";
-  const val = (v) => (v == null ? "" : esc(v));
+  const flavours = [...new Set([...FLAVOURS, ...(editing?.flavours || [])])];
+  const picked = new Set(editing?.flavours || []);
+  const min = v.timeSec != null ? Math.floor(v.timeSec / 60) : "";
+  const sec = v.timeSec != null ? Math.round(v.timeSec % 60) : "";
+  const val = (x) => (x == null ? "" : esc(x));
+  const back = editing ? `#/brew/${enc(editing.id)}` : recipe ? `#/coffee/${enc(recipe.coffeeId)}` : "#/brews";
 
   view().innerHTML = `
-    <a class="back" href="${editing ? `#/brew/${encodeURIComponent(editing.id)}` : "#/brews"}">← ${editing ? "Back to this brew" : "All brews"}</a>
+    <a class="back" href="${back}">← ${editing ? "Back to this brew" : recipe ? "Back to this coffee" : "All brews"}</a>
     <h1>${title}</h1>
-    ${source ? `<p class="sub">Recipe copied from your ${esc(methodName(source))} of ${esc(fmtDate(source.date))}. Change anything, then save.</p>` : `<p class="sub">Only the date, coffee and method are needed. Everything else is up to you.</p>`}
+    <p class="sub" id="form-intro">${esc(intro || "Only the date, coffee and method are needed. Everything else is up to you.")}</p>
     <form data-form="brew" novalidate>
       <fieldset>
         <legend>Coffee</legend>
         <div class="grid">
-          <div class="field"><label for="b-date">Date</label><input id="b-date" name="date" type="date" required value="${val(b.date)}"></div>
-          <div class="field" ${hasCoffees ? "" : "hidden"}><label for="b-coffee">Coffee</label>
-            <select id="b-coffee" name="coffeeId">${coffees.map((c) => `<option value="${esc(c.id)}"${c.id === selected ? " selected" : ""}>${esc(c.name)}${c.roaster ? ` (${esc(c.roaster)})` : ""}</option>`).join("")}<option value="__new"${selected === "__new" ? " selected" : ""}>New coffee…</option></select>
+          <div class="field"><label for="b-date">Date</label><input id="b-date" name="date" type="date" required value="${val(editing?.date || today())}"></div>
+          <div class="field" ${coffees.length ? "" : "hidden"}><label for="b-coffee">Coffee</label>
+            <select id="b-coffee" name="coffeeId">${coffees.map((c) => `<option value="${esc(c.id)}"${c.id === coffeeId ? " selected" : ""}>${esc(c.name)}${c.roaster ? ` (${esc(c.roaster)})` : ""}</option>`).join("")}<option value="__new"${coffeeId === "__new" ? " selected" : ""}>Add a new coffee…</option></select>
           </div>
         </div>
-        <div id="new-coffee" ${selected === "__new" ? "" : "hidden"}>
-          <p class="muted">${hasCoffees ? "A new bag. You'll pick it from the list next time." : "Your first bag. You'll pick it from a list next time."}</p>
+        <div id="new-coffee" ${coffeeId === "__new" ? "" : "hidden"}>
+          <p class="muted">${coffees.length ? "A new bag. Add the rest of its details on its page later." : "Your first bag. Add the rest of its details on its page later."}</p>
           <div class="grid">
             <div class="field"><label for="c-name">Coffee name</label><input id="c-name" name="cName" autocomplete="off" placeholder="e.g. Finca La Esperanza"></div>
             <div class="field"><label for="c-roaster">Roaster</label><input id="c-roaster" name="cRoaster" autocomplete="off"></div>
@@ -334,72 +400,132 @@ function renderForm(editId, fromId) {
       <fieldset>
         <legend>Recipe</legend>
         <div class="grid">
-          <div class="field"><label for="b-method">Method</label><select id="b-method" name="method">${METHODS.map(([v, n]) => `<option value="${v}"${b.method === v ? " selected" : ""}>${n}</option>`).join("")}</select></div>
-          <div class="field" id="other-wrap" ${b.method === "other" ? "" : "hidden"}><label for="b-other">Which method?</label><input id="b-other" name="methodOther" value="${val(b.methodOther)}" autocomplete="off" placeholder="e.g. Siphon"></div>
-          <div class="field"><label for="b-dose">Dose (g)</label><input id="b-dose" name="dose" type="number" inputmode="decimal" min="0" step="any" value="${val(b.dose)}" aria-describedby="h-dose"><span class="hint after" id="h-dose">Ground coffee</span></div>
-          <div class="field"><label for="b-water">Water (g)</label><input id="b-water" name="water" type="number" inputmode="decimal" min="0" step="any" value="${val(b.water)}" aria-describedby="h-water"><span class="hint after" id="h-water">For espresso, the drink's weight</span></div>
-          <div class="field"><span class="label-like" id="ratio-label"><strong>Ratio</strong></span><output id="b-ratio" class="ratio" for="b-dose b-water" aria-labelledby="ratio-label" aria-live="polite">${ratio(b.dose, b.water) || "—"}</output></div>
-          <div class="field"><label for="b-grind">Grind</label><input id="b-grind" name="grind" value="${val(b.grind)}" autocomplete="off" placeholder="e.g. 18 clicks, medium-fine"></div>
-          <div class="field"><label for="b-temp">Water temperature</label>
-            <div class="inline"><input id="b-temp" name="temp" type="number" inputmode="decimal" step="any" value="${val(b.temp)}">
-            <select name="tempUnit" aria-label="Temperature unit"><option value="C"${b.tempUnit !== "F" ? " selected" : ""}>°C</option><option value="F"${b.tempUnit === "F" ? " selected" : ""}>°F</option></select></div>
+          <div class="field"><label for="b-method">Method or equipment</label><select id="b-method" name="key">${methodOptions(key)}</select></div>
+          <div class="field" id="other-wrap" ${key === "m:other" ? "" : "hidden"}><label for="b-other">Which method?</label><input id="b-other" name="methodOther" value="${val(editing?.methodOther || source?.methodOther)}" autocomplete="off" placeholder="e.g. Siphon"></div>
+        </div>
+        <div id="new-eq" class="grid" hidden>
+          <div class="field"><label for="q-name">Name it</label><input id="q-name" name="eqName" autocomplete="off" placeholder="e.g. My machine"></div>
+          <div class="field"><label for="q-type">What kind is it?</label><select id="q-type" name="eqType">${METHODS.map(([m, n]) => `<option value="${m}">${n}</option>`).join("")}</select></div>
+        </div>
+        <p class="recipe-bar" id="recipe-bar" hidden><button class="btn small" type="button" data-action="use-recipe">Use saved recipe</button> <span class="muted" id="recipe-bar-text"></span></p>
+        <div class="grid">
+          <div class="field"><label for="b-dose">Dose (g)</label><input id="b-dose" name="dose" type="number" inputmode="decimal" min="0" step="any" value="${val(v.dose)}" aria-describedby="h-dose" data-recipe><span class="hint after" id="h-dose">Ground coffee</span></div>
+          <div class="field"><label for="b-water">Water (g)</label><input id="b-water" name="water" type="number" inputmode="decimal" min="0" step="any" value="${val(v.water)}" aria-describedby="h-water" data-recipe><span class="hint after" id="h-water">For espresso, the drink's weight</span></div>
+          <div class="field"><span class="label-like" id="ratio-label">Ratio</span><output id="b-ratio" class="ratio" for="b-dose b-water" aria-labelledby="ratio-label" aria-live="polite">${ratio(v.dose, v.water) || "—"}</output></div>
+          <div class="field"><label for="b-grind">Grind</label><input id="b-grind" name="grind" value="${val(v.grind)}" autocomplete="off" placeholder="e.g. 18 clicks, medium-fine" data-recipe></div>
+          <div class="field" data-hot><label for="b-temp">Water temperature</label>
+            <div class="inline"><input id="b-temp" name="temp" type="number" inputmode="decimal" step="any" value="${val(v.temp)}" data-recipe>
+            <select name="tempUnit" aria-label="Temperature unit" data-recipe><option value="C"${v.tempUnit !== "F" ? " selected" : ""}>°C</option><option value="F"${v.tempUnit === "F" ? " selected" : ""}>°F</option></select></div>
           </div>
-          <fieldset class="field bare">
+          <fieldset class="field bare" data-hot>
             <legend>Brew time</legend>
             <div class="inline">
-              <div><label class="hint" for="b-min">Minutes</label><input id="b-min" name="min" type="number" inputmode="numeric" min="0" step="1" value="${min}"></div>
-              <div><label class="hint" for="b-sec">Seconds</label><input id="b-sec" name="sec" type="number" inputmode="numeric" min="0" max="59" step="1" value="${sec}"></div>
+              <div><label class="hint" for="b-min">Minutes</label><input id="b-min" name="min" type="number" inputmode="numeric" min="0" step="1" value="${min}" data-recipe></div>
+              <div><label class="hint" for="b-sec">Seconds</label><input id="b-sec" name="sec" type="number" inputmode="numeric" min="0" max="59" step="1" value="${sec}" data-recipe></div>
             </div>
           </fieldset>
+          <div class="field" data-cold><label for="b-steep">Steep time (hours)</label><input id="b-steep" name="steepHours" type="number" inputmode="decimal" min="0" step="any" value="${val(v.steepHours)}" data-recipe></div>
+          <div class="field" data-cold><label for="b-where">Steeped</label><select id="b-where" name="steepWhere" data-recipe><option value="">—</option><option value="fridge"${v.steepWhere === "fridge" ? " selected" : ""}>In the fridge</option><option value="room"${v.steepWhere === "room" ? " selected" : ""}>At room temperature</option></select></div>
+          <div class="field" data-cold><label for="b-dil">Dilution: water per part concentrate</label><input id="b-dil" name="dilution" type="number" inputmode="decimal" min="0" step="any" value="${val(v.dilution)}" aria-describedby="h-dil" data-recipe><span class="hint after" id="h-dil">1 means 1:1. 0 means you drink it straight.</span></div>
         </div>
+        <label class="check"><input type="checkbox" name="saveRecipe" id="b-save"> <span id="save-label">Save as my recipe</span></label>
       </fieldset>
 
       <fieldset>
         <legend>Tasting</legend>
-        <fieldset class="stars bare">
-          <legend>Rating</legend>
-          ${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="rating" value="${n}"${b.rating === n ? " checked" : ""}><span>${n}<span class="sr"> out of 5</span></span></label>`).join("")}
-          <label><input type="radio" name="rating" value=""${!b.rating ? " checked" : ""}><span>None</span></label>
-        </fieldset>
-        <p id="chips-label" class="label-like chips-label"><strong>Flavours</strong> <span class="hint">Tap to add or remove</span></p>
+        ${ratingField("rating", editing?.rating || null, "Rating")}
+        <p id="chips-label" class="label-like chips-label">Flavours <span class="hint">Tap to add or remove</span></p>
         <ul class="chips" aria-labelledby="chips-label">${flavours.map((f) => `<li><button type="button" class="chip" aria-pressed="${picked.has(f)}" data-flavour="${esc(f)}">${esc(f)}</button></li>`).join("")}</ul>
-        <div class="field"><label for="b-notes">Tasting notes</label><textarea id="b-notes" name="notes" placeholder="What did you notice? What would you change next time?">${esc(b.notes || "")}</textarea></div>
+        <div class="field"><label for="b-notes">Tasting notes</label><textarea id="b-notes" name="notes" placeholder="What did you notice? What would you change next time?">${esc(editing?.notes || "")}</textarea></div>
       </fieldset>
 
       <div id="form-error" class="note" role="alert" hidden></div>
       <div class="actions-bar">
         <button class="btn primary" type="submit">${editing ? "Save changes" : "Save brew"}</button>
-        <a class="btn quiet" href="${editing ? `#/brew/${encodeURIComponent(editing.id)}` : "#/brews"}">Cancel</a>
+        <a class="btn quiet" href="${back}">Cancel</a>
       </div>
     </form>`;
   const form = $("form[data-form=brew]");
   form.dataset.editId = editing?.id || "";
+  form.dataset.autofilled = !editing && Object.keys(values).length ? "1" : "0";
+  syncForm(form, { initial: true });
 }
 
-function readBrewForm(form) {
-  const f = new FormData(form);
+/* Keep the form in step with the chosen coffee and method: cold-brew fields, the "save recipe" box,
+   and the saved recipe for that pair. */
+function formKey(form) {
+  const k = form.key.value;
+  return k === "__neweq" ? `new:${form.eqType.value}` : k;
+}
+function syncForm(form, { initial = false, changed = false } = {}) {
+  const k = formKey(form);
+  const type = k.startsWith("new:") ? k.slice(4) : keyType(k);
+  form.querySelectorAll("[data-cold]").forEach((el) => { el.hidden = type !== "coldbrew"; });
+  form.querySelectorAll("[data-hot]").forEach((el) => { el.hidden = type === "coldbrew"; });
+  $("#other-wrap").hidden = k !== "m:other";
+  $("#new-eq").hidden = form.key.value !== "__neweq";
+  const coffeeId = form.coffeeId.value;
+  const coffee = state.coffees.get(coffeeId);
+  const saved = coffee?.recipes?.[k];
+  const where = k.startsWith("new:") ? (form.eqName.value.trim() || "this equipment") : keyName(k);
+  const what = coffee ? coffee.name : "this coffee";
+  $("#save-label").textContent = saved ? `Update my saved recipe for ${what} with ${where}` : `Save as my recipe for ${what} with ${where}`;
+  if (initial || changed) $("#b-save").checked = !saved && !form.dataset.editId;
+  const bar = $("#recipe-bar");
+  bar.hidden = !saved;
+  if (saved) $("#recipe-bar-text").textContent = recipeSummary(saved);
+  // Starting a new brew: switching coffee or method fills in its saved recipe, unless you've already typed one.
+  if (changed && !form.dataset.editId && form.dataset.recipeDirty !== "1") {
+    if (saved) {
+      fillRecipe(form, saved);
+      $("#form-intro").textContent = `Filled in from your saved ${where} recipe for ${coffee.name}.`;
+    } else if (form.dataset.autofilled === "1") {
+      // The amounts on screen came from another recipe, so they don't apply here.
+      fillRecipe(form, { tempUnit: form.tempUnit.value });
+      form.dataset.autofilled = "0";
+      $("#form-intro").textContent = `No saved recipe for ${what} with ${where} yet. Fill it in, and it can be saved as your recipe.`;
+    }
+  }
+}
+function fillRecipe(form, r) {
+  for (const f of ["dose", "water", "grind", "temp", "steepHours", "dilution"]) form[f].value = r[f] ?? "";
+  form.tempUnit.value = r.tempUnit === "F" ? "F" : "C";
+  form.steepWhere.value = r.steepWhere || "";
+  form.min.value = r.timeSec != null ? Math.floor(r.timeSec / 60) : "";
+  form.sec.value = r.timeSec != null ? Math.round(r.timeSec % 60) : "";
+  $("#b-ratio").textContent = ratio(r.dose, r.water) || "—";
+  form.dataset.recipeDirty = "0";
+  form.dataset.autofilled = "1";
+}
+
+function readRecipe(f) {
   const s = (k) => String(f.get(k) || "").trim();
   const min = num(f.get("min")), sec = num(f.get("sec"));
   return {
-    date: s("date"), coffeeId: s("coffeeId") || "__new",
-    newCoffee: { name: s("cName"), roaster: s("cRoaster"), origin: s("cOrigin"), roastDate: s("cRoastDate") },
-    method: s("method"), methodOther: s("methodOther"),
     dose: num(f.get("dose")), water: num(f.get("water")), grind: s("grind"),
     temp: num(f.get("temp")), tempUnit: s("tempUnit") === "F" ? "F" : "C",
     timeSec: min == null && sec == null ? null : Math.max(0, (min || 0) * 60 + (sec || 0)),
-    rating: num(f.get("rating")) || null,
-    flavours: [...form.querySelectorAll(".chip[aria-pressed=true]")].map((c) => c.dataset.flavour),
-    notes: String(f.get("notes") || "").trim(),
+    steepHours: num(f.get("steepHours")), steepWhere: ["fridge", "room"].includes(s("steepWhere")) ? s("steepWhere") : "",
+    dilution: num(f.get("dilution")),
   };
 }
-
 async function saveBrew(form) {
-  const d = readBrewForm(form);
+  const f = new FormData(form);
+  const s = (k) => String(f.get(k) || "").trim();
+  const d = {
+    date: s("date"), coffeeId: s("coffeeId") || "__new", key: s("key"),
+    newCoffee: { name: s("cName"), roaster: s("cRoaster"), origin: s("cOrigin"), roastDate: s("cRoastDate") },
+    eqName: s("eqName"), eqType: s("eqType"), methodOther: s("methodOther"),
+    rating: num(f.get("rating")) || null, notes: String(f.get("notes") || "").trim(),
+    flavours: [...form.querySelectorAll(".chip[aria-pressed=true]")].map((c) => c.dataset.flavour),
+    saveRecipe: form.saveRecipe.checked, recipe: readRecipe(f),
+  };
   const errors = [];
   if (!parseDate(d.date)) errors.push(["b-date", "Add the date you brewed it."]);
   if (d.coffeeId === "__new" && !d.newCoffee.name) errors.push(["c-name", "Name the coffee."]);
-  if (d.method === "other" && !d.methodOther) errors.push(["b-other", "Say which method you used."]);
-  for (const [id, v] of [["b-dose", d.dose], ["b-water", d.water]]) if (v != null && v <= 0) errors.push([id, "Weights need to be more than 0."]);
+  if (d.key === "__neweq" && !d.eqName) errors.push(["q-name", "Name your equipment."]);
+  if (d.key === "m:other" && !d.methodOther) errors.push(["b-other", "Say which method you used."]);
+  for (const [id, x] of [["b-dose", d.recipe.dose], ["b-water", d.recipe.water]]) if (x != null && x <= 0) errors.push([id, "Weights need to be more than 0."]);
   form.querySelectorAll("[aria-invalid]").forEach((el) => { el.removeAttribute("aria-invalid"); if (el.dataset.describedby) el.setAttribute("aria-describedby", el.dataset.describedby); else el.removeAttribute("aria-describedby"); });
   const box = $("#form-error");
   if (errors.length) {
@@ -411,95 +537,159 @@ async function saveBrew(form) {
   }
   box.hidden = true;
   const now = Date.now();
-  let coffeeId = d.coffeeId;
-  const newCoffee = coffeeId === "__new" ? { id: uid(), ...d.newCoffee, createdAt: now, updatedAt: now } : null;
-  if (newCoffee) coffeeId = newCoffee.id;
+  const puts = { coffees: [], brews: [], equipment: [] };
+  let coffee = d.coffeeId === "__new" ? { id: uid(), ...d.newCoffee, recipes: {}, createdAt: now, updatedAt: now } : { ...state.coffees.get(d.coffeeId) };
+  let equipmentId = "", method;
+  if (d.key === "__neweq") {
+    const eq = { id: uid(), name: d.eqName, type: METHODS.some((m) => m[0] === d.eqType) ? d.eqType : "other", createdAt: now };
+    puts.equipment.push(eq); equipmentId = eq.id; method = eq.type;
+  } else if (d.key.startsWith("eq:")) { equipmentId = d.key.slice(3); method = keyType(d.key); }
+  else method = d.key.slice(2);
+  const cold = method === "coldbrew";
+  const r = { ...d.recipe };
+  if (cold) { r.temp = null; r.timeSec = null; } else { r.steepHours = null; r.steepWhere = ""; r.dilution = null; }
   const editId = form.dataset.editId;
   const prev = editId ? state.brews.find((x) => x.id === editId) : null;
   const brew = {
-    id: prev?.id || uid(), date: d.date, coffeeId, method: d.method, methodOther: d.method === "other" ? d.methodOther : "",
-    dose: d.dose, water: d.water, grind: d.grind, temp: d.temp, tempUnit: d.tempUnit, timeSec: d.timeSec,
-    rating: d.rating, flavours: d.flavours, notes: d.notes, createdAt: prev?.createdAt || now, updatedAt: now,
+    id: prev?.id || uid(), date: d.date, coffeeId: coffee.id, method, equipmentId, methodOther: method === "other" && !equipmentId ? d.methodOther : "",
+    ...r, rating: d.rating, flavours: d.flavours, notes: d.notes, createdAt: prev?.createdAt || now, updatedAt: now,
   };
-  try {
-    await db.putMany(newCoffee ? [newCoffee] : [], [brew]);
-  } catch (e) {
-    box.innerHTML = `<p><strong>Couldn't save.</strong> ${esc(e.message || e)}</p>`; box.hidden = false; return;
+  const key = equipmentId ? `eq:${equipmentId}` : `m:${method}`;
+  if (d.saveRecipe) {
+    coffee.recipes = { ...(coffee.recipes || {}), [key]: { ...r, notes: coffee.recipes?.[key]?.notes || "", updatedAt: now } };
+    coffee.updatedAt = now;
   }
-  if (newCoffee) state.coffees.set(newCoffee.id, newCoffee);
+  if (d.coffeeId === "__new" || d.saveRecipe) puts.coffees.push(coffee);
+  puts.brews.push(brew);
+  try { await db.putMany(puts); } catch (e) { box.innerHTML = `<p><strong>Couldn't save.</strong> ${esc(e.message || e)}</p>`; box.hidden = false; return; }
+  puts.equipment.forEach((e) => state.equipment.set(e.id, e));
+  puts.coffees.forEach((c) => state.coffees.set(c.id, c));
   state.brews = [...state.brews.filter((x) => x.id !== brew.id), brew].sort(byNewest);
   await touched();
-  toast(prev ? "Changes saved" : "Brew saved");
-  go(`#/brew/${encodeURIComponent(brew.id)}`);
+  toast(prev ? "Changes saved" : d.saveRecipe ? "Brew and recipe saved" : "Brew saved");
+  go(`#/brew/${enc(brew.id)}`);
 }
 
-/* ---------------- Coffees ---------------- */
-function coffeeStats() {
-  const map = new Map([...state.coffees.keys()].map((id) => [id, []]));
-  state.brews.forEach((b) => { if (map.has(b.coffeeId)) map.get(b.coffeeId).push(b); });
-  return map;
-}
-function renderCoffees() {
-  const stats = coffeeStats();
-  const list = [...state.coffees.values()].sort((a, b) => {
-    const la = stats.get(a.id)[0]?.date || "", lb = stats.get(b.id)[0]?.date || "";
-    return lb.localeCompare(la) || a.name.localeCompare(b.name);
+/* ---------------- Coffees: the bean catalog ---------------- */
+function coffeeRows() {
+  return [...state.coffees.values()].map((c) => {
+    const brews = brewsOf(c.id);
+    return { c, brews, avg: avgRating(brews), last: brews[0]?.date || "" };
   });
-  view().innerHTML = `
-    <div class="head"><div><h1>Coffees</h1><p class="sub">Each bag you've logged, with its brews and average rating.</p></div></div>
-    ${list.length ? `<ul class="list">${list.map((c) => {
-      const brews = stats.get(c.id), avg = avgRating(brews);
-      return `<li class="card coffee"><div>
-        <h3><a href="#/coffee/${encodeURIComponent(c.id)}">${esc(c.name)}</a></h3>
-        <p class="meta">${esc([c.roaster, c.origin].filter(Boolean).join(" · ") || "No roaster or origin yet")}</p>
-        <p class="meta">${brews.length} brew${brews.length === 1 ? "" : "s"}${brews[0] ? ` · last ${esc(fmtDate(brews[0].date))}` : ""}</p>
-      </div><div class="side">${avg ? `${stars(Math.round(avg))}<span class="avg">avg ${avg.toFixed(1)}</span>` : `<span class="score muted">Not rated</span>`}</div></li>`;
-    }).join("")}</ul>` : `<div class="empty"><p><strong>No coffees yet.</strong></p><p>Add one when you log your first brew.</p><a class="btn primary" href="#/new">Log a brew</a></div>`}`;
 }
+const SORTS = {
+  rank: ["My ranking", (a, b) => (b.c.favourite ? 1 : 0) - (a.c.favourite ? 1 : 0) || (b.c.myRating || 0) - (a.c.myRating || 0) || (b.avg || 0) - (a.avg || 0) || a.c.name.localeCompare(b.c.name)],
+  avg: ["Average of brews", (a, b) => (b.avg || 0) - (a.avg || 0) || b.brews.length - a.brews.length || a.c.name.localeCompare(b.c.name)],
+  recent: ["Last brewed", (a, b) => b.last.localeCompare(a.last) || (b.c.createdAt || 0) - (a.c.createdAt || 0)],
+  name: ["Name", (a, b) => a.c.name.localeCompare(b.c.name)],
+};
+function renderCoffees() {
+  const rows = coffeeRows().filter((r) => !ui.favOnly || r.c.favourite).sort(SORTS[ui.sort]?.[1] || SORTS.rank[1]);
+  const total = state.coffees.size;
+  view().innerHTML = `
+    <div class="head"><div><h1>Coffees</h1><p class="sub">Your beans: what you thought of each, and how you like to brew it.</p></div><a class="btn" href="#/coffee/new">Add coffee</a></div>
+    ${total ? `
+    <form class="filters two" data-form="coffee-filters" aria-label="Sort coffees">
+      <div class="field"><label for="s-sort">Sort by</label><select id="s-sort" name="sort">${Object.entries(SORTS).map(([k, [n]]) => `<option value="${k}"${ui.sort === k ? " selected" : ""}>${n}</option>`).join("")}</select></div>
+      <div class="field check-field"><label class="check"><input type="checkbox" name="favOnly"${ui.favOnly ? " checked" : ""}> Favourites only</label></div>
+    </form>
+    <p class="count" role="status">${ui.favOnly ? `${plural(rows.length, "favourite")} of ${plural(total, "coffee")}` : plural(total, "coffee")}</p>
+    ${rows.length ? `<ol class="list ranked">${rows.map((r, i) => coffeeCard(r, ui.sort === "rank" ? i + 1 : null)).join("")}</ol>`
+      : `<div class="empty"><p>No favourites yet. Open a coffee and tap <strong>Favourite</strong>.</p></div>`}`
+    : `<div class="empty"><p><strong>No coffees yet.</strong></p><p>Add a bag you're drinking, or log a brew and add it there.</p><div class="row center"><a class="btn primary" href="#/coffee/new">Add coffee</a><a class="btn" href="#/new">Log a brew</a></div></div>`}
+    ${equipmentSection()}`;
+}
+function coffeeCard({ c, brews, avg }, rank) {
+  return `<li class="card coffee"><div>
+      <h3>${rank ? `<span class="rank" aria-hidden="true">${rank}</span>` : ""}<a href="#/coffee/${enc(c.id)}">${rank ? `<span class="sr">Number ${rank}: </span>` : ""}${esc(c.name)}</a>${c.favourite ? ` <span class="fav">Favourite</span>` : ""}</h3>
+      <p class="meta">${esc([c.roaster, c.origin, c.roastLevel].filter(Boolean).join(" · ") || "No details yet")}</p>
+      <p class="meta">${brews.length ? `${plural(brews.length, "brew")}${avg ? ` · brews average ${avg.toFixed(1)}` : ""}` : "Not brewed yet"}${Object.keys(c.recipes || {}).length ? ` · ${plural(Object.keys(c.recipes).length, "saved recipe")}` : ""}</p>
+    </div><div class="side"><span class="side-label">My rating</span>${stars(c.myRating, { none: "Not rated", label: "My rating" })}</div></li>`;
+}
+function equipmentSection() {
+  const eq = [...state.equipment.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return `<h2>Your equipment</h2>
+    ${eq.length ? `<ul class="list">${eq.map((e) => {
+      const used = state.brews.some((b) => b.equipmentId === e.id);
+      return `<li class="panel eq-row"><form data-form="equipment" data-id="${esc(e.id)}" class="inline-form">
+        <div class="field"><label for="eq-${esc(e.id)}">Name</label><input id="eq-${esc(e.id)}" name="name" value="${esc(e.name)}" autocomplete="off"></div>
+        <div class="field"><label for="eqt-${esc(e.id)}">Kind</label><select id="eqt-${esc(e.id)}" name="type">${METHODS.map(([m, n]) => `<option value="${m}"${e.type === m ? " selected" : ""}>${n}</option>`).join("")}</select></div>
+        <div class="row"><button class="btn small" type="submit">Save</button>${used ? "" : `<button class="btn small danger" type="button" data-action="delete-equipment" data-id="${esc(e.id)}">Remove</button>`}</div>
+      </form></li>`;
+    }).join("")}</ul>` : `<p class="muted">Name your own gear, like "My machine" or "Travel AeroPress", from the method list when you log a brew. Each coffee can keep a saved recipe for each one.</p>`}`;
+}
+
 function renderCoffee(id) {
   const c = state.coffees.get(id);
   if (!c) return notFound("That coffee isn't in this journal.");
-  const brews = state.brews.filter((b) => b.coffeeId === id), avg = avgRating(brews);
-  const fact = (label, value) => value ? `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>` : "";
+  const brews = brewsOf(id), avg = avgRating(brews);
+  const recipes = Object.entries(c.recipes || {}).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
+  const usedKeys = new Set(recipes.map(([k]) => k));
+  const newKeys = [...[...state.equipment.values()].map((e) => `eq:${e.id}`), ...METHODS.map(([m]) => `m:${m}`)].filter((k) => !usedKeys.has(k));
   view().innerHTML = `
     <a class="back" href="#/coffees">← All coffees</a>
-    <div class="head"><div><h1>${esc(c.name)}</h1><p class="sub">${esc([c.roaster, c.origin].filter(Boolean).join(" · "))}</p></div></div>
+    <div class="head"><div><h1>${esc(c.name)}</h1><p class="sub">${esc([c.roaster, c.origin, c.roastLevel].filter(Boolean).join(" · "))}</p></div>
+      <button class="btn fav-toggle" type="button" data-action="toggle-fav" data-id="${esc(c.id)}" aria-pressed="${!!c.favourite}">${c.favourite ? "★ Favourite" : "☆ Favourite"}</button></div>
     <div class="row">
-      <a class="btn primary" href="${brews[0] ? `#/new/from/${encodeURIComponent(brews[0].id)}` : "#/new"}">${brews[0] ? "Brew again" : "Log a brew"}</a>
-      <a class="btn" href="#/coffee/${encodeURIComponent(c.id)}/edit">Edit coffee</a>
+      <a class="btn primary" href="${recipes[0] ? `#/new/recipe/${enc(c.id)}/${enc(recipes[0][0])}` : brews[0] ? `#/new/from/${enc(brews[0].id)}` : "#/new"}">Brew it</a>
+      <a class="btn" href="#/coffee/${enc(c.id)}/edit">Edit coffee</a>
     </div>
+    <h2>My take</h2>
+    <dl class="facts">
+      <div><dt>My rating</dt><dd>${c.myRating ? `${c.myRating} of 5` : "Not rated"}</dd></div>
+      <div><dt>Brews average</dt><dd>${avg ? `${avg.toFixed(1)} of 5` : "No rated brews"}</dd></div>
+      <div><dt>Brews</dt><dd>${brews.length}</dd></div>
+    </dl>
+    ${c.notes ? `<div class="notes">${esc(c.notes)}</div>` : ""}
     <h2>Bag</h2>
     <dl class="facts">
-      ${fact("Roaster", c.roaster)}${fact("Origin", c.origin)}${fact("Roasted", c.roastDate ? fmtDate(c.roastDate) : "")}
-      <div><dt>Brews</dt><dd>${brews.length}</dd></div>
-      <div><dt>Average</dt><dd>${avg ? `${avg.toFixed(1)} of 5` : "Not rated"}</dd></div>
+      ${fact("Roaster", c.roaster)}${fact("Origin", c.origin)}${fact("Roast", c.roastLevel)}${fact("Roasted", c.roastDate ? fmtDate(c.roastDate) : "")}
+      ${fact("Bag size", c.size != null ? `${c.size} g` : "")}${fact("Price", c.price)}
     </dl>
+    ${c.roaster || c.origin || c.roastDate || c.price ? "" : `<p class="muted">Add the roaster, origin, roast and price with <a href="#/coffee/${enc(c.id)}/edit">Edit coffee</a>.</p>`}
+    <h2>Saved recipes</h2>
+    ${recipes.length ? `<ul class="list">${recipes.map(([k, r]) => `<li class="card recipe"><div>
+        <h3>${esc(keyName(k))}${k.startsWith("eq:") ? ` <span class="muted small">${esc(methodLabel(keyType(k)))}</span>` : ""}</h3>
+        <p class="meta">${esc(recipeSummary(r) || "No amounts yet")}</p>
+        ${r.notes ? `<p class="meta recipe-notes">${esc(r.notes)}</p>` : ""}
+      </div><div class="side"><a class="btn small primary" href="#/new/recipe/${enc(c.id)}/${enc(k)}" aria-label="Brew with ${esc(keyName(k))} recipe">Brew this</a><a class="btn small" href="#/coffee/${enc(c.id)}/recipe/${enc(k)}" aria-label="Edit ${esc(keyName(k))} recipe">Edit</a></div></li>`).join("")}</ul>`
+      : `<p class="muted">No saved recipes yet. When you log a brew, tick "Save as my recipe", or add one here.</p>`}
+    ${newKeys.length ? `<form class="row add-recipe" data-form="add-recipe" data-id="${esc(c.id)}"><div class="field"><label for="ar-key">Add a recipe for</label><select id="ar-key" name="key">${newKeys.map((k) => `<option value="${esc(k)}">${esc(keyName(k))}</option>`).join("")}</select></div><button class="btn" type="submit">Add recipe</button></form>` : ""}
     <h2>Brews</h2>
     ${brews.length ? `<ul class="list">${brews.map(brewCard).join("")}</ul>` : `<p class="muted">No brews of this coffee yet.</p>`}`;
 }
+
 function renderCoffeeForm(id) {
-  const c = state.coffees.get(id);
+  const c = id ? state.coffees.get(id) : { name: "", recipes: {} };
   if (!c) return notFound("That coffee isn't in this journal.");
-  const count = state.brews.filter((b) => b.coffeeId === id).length;
+  const count = id ? brewsOf(id).length : 0;
+  const back = id ? `#/coffee/${enc(id)}` : "#/coffees";
   view().innerHTML = `
-    <a class="back" href="#/coffee/${encodeURIComponent(c.id)}">← Back to this coffee</a>
-    <h1>Edit coffee</h1>
-    <form data-form="coffee" data-id="${esc(c.id)}" novalidate>
+    <a class="back" href="${back}">← ${id ? "Back to this coffee" : "All coffees"}</a>
+    <h1>${id ? "Edit coffee" : "Add coffee"}</h1>
+    <form data-form="coffee" data-id="${esc(id || "")}" novalidate>
       <fieldset><legend>Bag</legend><div class="grid">
         <div class="field"><label for="e-name">Coffee name</label><input id="e-name" name="name" required value="${esc(c.name)}" autocomplete="off"></div>
         <div class="field"><label for="e-roaster">Roaster</label><input id="e-roaster" name="roaster" value="${esc(c.roaster)}" autocomplete="off"></div>
-        <div class="field"><label for="e-origin">Origin</label><input id="e-origin" name="origin" value="${esc(c.origin)}" autocomplete="off"></div>
+        <div class="field"><label for="e-origin">Origin</label><input id="e-origin" name="origin" value="${esc(c.origin)}" autocomplete="off" placeholder="e.g. Guji, Ethiopia"></div>
+        <div class="field"><label for="e-level">Roast level</label><select id="e-level" name="roastLevel"><option value="">—</option>${ROAST_LEVELS.map((l) => `<option${c.roastLevel === l ? " selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="field"><label for="e-roast">Roast date</label><input id="e-roast" name="roastDate" type="date" value="${esc(c.roastDate)}"></div>
+        <div class="field"><label for="e-size">Bag size (g)</label><input id="e-size" name="size" type="number" inputmode="decimal" min="0" step="any" value="${esc(c.size ?? "")}"></div>
+        <div class="field"><label for="e-price">Price</label><input id="e-price" name="price" value="${esc(c.price)}" autocomplete="off" placeholder="e.g. 14.50"></div>
       </div></fieldset>
+      <fieldset><legend>My take</legend>
+        ${ratingField("myRating", c.myRating || null, "My rating for this coffee")}
+        <label class="check spaced"><input type="checkbox" name="favourite"${c.favourite ? " checked" : ""}> Favourite</label>
+        <div class="field"><label for="e-notes">Notes on this coffee</label><textarea id="e-notes" name="notes" placeholder="What it tastes like at its best, whether you'd buy it again…">${esc(c.notes)}</textarea></div>
+      </fieldset>
       <div id="form-error" class="note" role="alert" hidden></div>
       <div class="actions-bar">
-        <button class="btn primary" type="submit">Save changes</button>
-        <a class="btn quiet" href="#/coffee/${encodeURIComponent(c.id)}">Cancel</a>
+        <button class="btn primary" type="submit">${id ? "Save changes" : "Add coffee"}</button>
+        <a class="btn quiet" href="${back}">Cancel</a>
       </div>
     </form>
-    <h2>Remove</h2>
-    ${count ? `<p class="muted">This coffee has ${count} brew${count === 1 ? "" : "s"}. Delete ${count === 1 ? "it" : "them"} first to remove the coffee.</p>`
-      : `<button class="btn danger" type="button" data-action="delete-coffee" data-id="${esc(c.id)}">Delete this coffee</button>`}`;
+    ${id ? `<h2>Remove</h2>${count ? `<p class="muted">This coffee has ${plural(count, "brew")}. Delete ${count === 1 ? "it" : "them"} first to remove the coffee.</p>`
+      : `<button class="btn danger" type="button" data-action="delete-coffee" data-id="${esc(id)}">Delete this coffee</button>`}` : ""}`;
 }
 async function saveCoffee(form) {
   const f = new FormData(form), s = (k) => String(f.get(k) || "").trim();
@@ -508,82 +698,184 @@ async function saveCoffee(form) {
     const box = $("#form-error"); box.innerHTML = `<p><a href="#e-name" data-focus="e-name">Name the coffee.</a></p>`; box.hidden = false;
     $("#e-name").setAttribute("aria-invalid", "true"); $("#e-name").focus(); return;
   }
-  const c = { ...state.coffees.get(form.dataset.id), name, roaster: s("roaster"), origin: s("origin"), roastDate: s("roastDate"), updatedAt: Date.now() };
-  await db.put("coffees", c);
+  const now = Date.now();
+  const prev = form.dataset.id ? state.coffees.get(form.dataset.id) : null;
+  const c = {
+    ...(prev || { id: uid(), recipes: {}, createdAt: now }), name, roaster: s("roaster"), origin: s("origin"),
+    roastLevel: ROAST_LEVELS.includes(s("roastLevel")) ? s("roastLevel") : "", roastDate: s("roastDate"),
+    size: num(f.get("size")), price: s("price"), myRating: num(f.get("myRating")) || null, favourite: f.get("favourite") === "on",
+    notes: String(f.get("notes") || "").trim(), updatedAt: now,
+  };
+  await db.putMany({ coffees: [c] });
   state.coffees.set(c.id, c);
   await touched();
-  toast("Coffee saved");
-  go(`#/coffee/${encodeURIComponent(c.id)}`);
+  toast(prev ? "Coffee saved" : "Coffee added");
+  go(`#/coffee/${enc(c.id)}`);
+}
+
+function renderRecipeForm(coffeeId, key) {
+  const c = state.coffees.get(coffeeId);
+  if (!c || !(key.startsWith("m:") || state.equipment.has(key.slice(3)))) return notFound("That recipe isn't in this journal.");
+  const r = c.recipes?.[key] || {};
+  const cold = keyType(key) === "coldbrew";
+  const val = (x) => (x == null ? "" : esc(x));
+  const back = `#/coffee/${enc(coffeeId)}`;
+  view().innerHTML = `
+    <a class="back" href="${back}">← Back to ${esc(c.name)}</a>
+    <h1>${esc(keyName(key))} recipe</h1>
+    <p class="sub">Your go-to way to brew ${esc(c.name)} with ${esc(keyName(key))}. "Brew this" starts from it.</p>
+    <form data-form="recipe" data-id="${esc(coffeeId)}" data-key="${esc(key)}" novalidate>
+      <fieldset><legend>Recipe</legend><div class="grid">
+        <div class="field"><label for="r-dose">Dose (g)</label><input id="r-dose" name="dose" type="number" inputmode="decimal" min="0" step="any" value="${val(r.dose)}"></div>
+        <div class="field"><label for="r-water">Water (g)</label><input id="r-water" name="water" type="number" inputmode="decimal" min="0" step="any" value="${val(r.water)}"></div>
+        <div class="field"><span class="label-like" id="r-ratio-label">Ratio</span><output id="r-ratio" class="ratio" aria-labelledby="r-ratio-label" aria-live="polite">${ratio(r.dose, r.water) || "—"}</output></div>
+        <div class="field"><label for="r-grind">Grind</label><input id="r-grind" name="grind" value="${val(r.grind)}" autocomplete="off"></div>
+        ${cold ? `
+        <div class="field"><label for="r-steep">Steep time (hours)</label><input id="r-steep" name="steepHours" type="number" inputmode="decimal" min="0" step="any" value="${val(r.steepHours)}"></div>
+        <div class="field"><label for="r-where">Steeped</label><select id="r-where" name="steepWhere"><option value="">—</option><option value="fridge"${r.steepWhere === "fridge" ? " selected" : ""}>In the fridge</option><option value="room"${r.steepWhere === "room" ? " selected" : ""}>At room temperature</option></select></div>
+        <div class="field"><label for="r-dil">Dilution: water per part concentrate</label><input id="r-dil" name="dilution" type="number" inputmode="decimal" min="0" step="any" value="${val(r.dilution)}"></div>` : `
+        <div class="field"><label for="r-temp">Water temperature</label><div class="inline"><input id="r-temp" name="temp" type="number" inputmode="decimal" step="any" value="${val(r.temp)}">
+          <select name="tempUnit" aria-label="Temperature unit"><option value="C"${r.tempUnit !== "F" ? " selected" : ""}>°C</option><option value="F"${r.tempUnit === "F" ? " selected" : ""}>°F</option></select></div></div>
+        <fieldset class="field bare"><legend>Brew time</legend><div class="inline">
+          <div><label class="hint" for="r-min">Minutes</label><input id="r-min" name="min" type="number" inputmode="numeric" min="0" step="1" value="${r.timeSec != null ? Math.floor(r.timeSec / 60) : ""}"></div>
+          <div><label class="hint" for="r-sec">Seconds</label><input id="r-sec" name="sec" type="number" inputmode="numeric" min="0" max="59" step="1" value="${r.timeSec != null ? Math.round(r.timeSec % 60) : ""}"></div></div></fieldset>`}
+      </div>
+      <div class="field"><label for="r-notes">Recipe notes</label><textarea id="r-notes" name="notes" placeholder="e.g. Bloom 45 s with 40 g, swirl, then pour in two goes.">${esc(r.notes || "")}</textarea></div>
+      </fieldset>
+      <div class="actions-bar">
+        <button class="btn primary" type="submit">Save recipe</button>
+        <a class="btn quiet" href="${back}">Cancel</a>
+      </div>
+    </form>
+    ${c.recipes?.[key] ? `<h2>Remove</h2><button class="btn danger" type="button" data-action="delete-recipe" data-id="${esc(coffeeId)}" data-key="${esc(key)}">Delete this saved recipe</button>` : ""}`;
+}
+async function saveRecipe(form) {
+  const f = new FormData(form);
+  const c = { ...state.coffees.get(form.dataset.id) };
+  const key = form.dataset.key;
+  const r = readRecipe(f);
+  if (keyType(key) === "coldbrew") { r.temp = null; r.timeSec = null; } else { r.steepHours = null; r.steepWhere = ""; r.dilution = null; }
+  c.recipes = { ...(c.recipes || {}), [key]: { ...r, notes: String(f.get("notes") || "").trim(), updatedAt: Date.now() } };
+  c.updatedAt = Date.now();
+  await db.putMany({ coffees: [c] });
+  state.coffees.set(c.id, c);
+  await touched();
+  toast("Recipe saved");
+  go(`#/coffee/${enc(c.id)}`);
+}
+
+/* ---------------- Bought out: a light-hearted tally ---------------- */
+function startOfWeek(d = new Date()) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+function renderOut() {
+  const now = new Date();
+  const week = startOfWeek(now).getTime(), month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const inWeek = state.outings.filter((o) => o.at >= week).length, inMonth = state.outings.filter((o) => o.at >= month).length;
+  const monthStr = isoDay(new Date(month));
+  const homeMonth = state.brews.filter((b) => b.date >= monthStr).length;
+  const shops = [...new Set(state.outings.map((o) => o.shop).filter(Boolean))].slice(0, 30);
+  const topShop = (() => {
+    const counts = {}; state.outings.forEach((o) => { if (o.shop) counts[o.shop] = (counts[o.shop] || 0) + 1; });
+    const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+    return best && best[1] > 1 ? best : null;
+  })();
+  view().innerHTML = `
+    <h1>Bought out</h1>
+    <p class="sub">Sometimes the best cup is one somebody else made. Tap when you buy one; it's just for fun.</p>
+    <form class="panel out-form" data-form="out">
+      <div class="field"><label for="o-shop">Where? <span class="hint">Optional</span></label><input id="o-shop" name="shop" list="o-shops" autocomplete="off" placeholder="The place on the corner">
+      <datalist id="o-shops">${shops.map((s) => `<option value="${esc(s)}">`).join("")}</datalist></div>
+      <button class="btn primary big" type="submit">+1 bought out</button>
+    </form>
+    <dl class="facts counters" aria-live="polite">
+      <div><dt>This week</dt><dd>${inWeek}</dd></div>
+      <div><dt>This month</dt><dd>${inMonth}</dd></div>
+      <div><dt>All time</dt><dd>${state.outings.length}</dd></div>
+    </dl>
+    <p class="muted">${homeMonth || inMonth ? `This month: ${plural(homeMonth, "brew")} at home, ${inMonth} bought out.` : "Nothing logged this month yet."}${topShop ? ` Your usual: ${esc(topShop[0])} (${topShop[1]} visits).` : ""}</p>
+    <h2>Recent</h2>
+    ${state.outings.length ? `<ul class="list compact">${state.outings.slice(0, 20).map((o) => `<li class="card slim"><div><p class="meta-strong">${esc(new Date(o.at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }))}, ${esc(new Date(o.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }))}</p>${o.shop ? `<p class="meta">${esc(o.shop)}</p>` : ""}</div>
+      <div class="side"><button class="btn small quiet" type="button" data-action="delete-out" data-id="${esc(o.id)}" aria-label="Remove the one from ${esc(new Date(o.at).toLocaleString())}">Remove</button></div></li>`).join("")}</ul>`
+      : `<p class="muted">None yet.</p>`}`;
+}
+async function logOut(form) {
+  const shop = String(new FormData(form).get("shop") || "").trim().slice(0, 100);
+  const o = { id: uid(), at: Date.now(), shop };
+  await db.putMany({ outings: [o] });
+  state.outings.unshift(o);
+  await touched();
+  toast(OUT_CHEERS[state.outings.length % OUT_CHEERS.length]);
+  render.focus = false; render();
+  $("#o-shop")?.focus();
 }
 
 /* ---------------- Backup, export, import ---------------- */
 function renderData() {
-  const nb = state.brews.length, nc = state.coffees.size;
+  const nb = state.brews.length, nc = state.coffees.size, no = state.outings.length, any = nb + nc + no + state.equipment.size;
   view().innerHTML = `
     <h1>Backup &amp; privacy</h1>
     <p class="sub">Your journal is kept only in this browser, on this device. There's no account and no cloud copy, and nothing is ever sent anywhere.</p>
     <div class="panel">
-      <h3>Where your brews are</h3>
+      <h3>Where your journal is</h3>
       <ul class="status-list">
-        <li>${nb} brew${nb === 1 ? "" : "s"} and ${nc} coffee${nc === 1 ? "" : "s"} in this browser.</li>
+        <li>${plural(nb, "brew")}, ${plural(nc, "coffee")} and ${no} bought out, in this browser.</li>
         <li>Last backup: <strong>${state.meta.lastExportAt ? esc(new Date(state.meta.lastExportAt).toLocaleString()) : "never"}</strong>.</li>
         <li id="persist-status">Checking whether this browser will keep your journal…</li>
-        <li>${isInstalled() ? "Opened from your Home Screen." : "Opened in a browser tab. Adding it to your Home Screen helps it stay put."}</li>
+        <li>${isInstalled() ? "Opened from your Home Screen." : "Opened in a browser tab. Installing it helps it stay put."}</li>
       </ul>
-      <p>Browsers can clear a site's storage: when you clear browsing data, when you use a private window, or when the device runs short of space. <strong>Safari on iPhone and iPad can remove it from a site you haven't opened for a few weeks</strong>, unless you've added the site to your Home Screen. So save a backup now and then, and keep it somewhere safe, such as Files or iCloud Drive.</p>
+      <p>Browsers can clear a site's storage: when you clear browsing data, when you use a private window, or when the device runs short of space. <strong>Safari on iPhone and iPad can remove it from a site you haven't opened for a few weeks</strong>, unless you've added the site to your Home Screen. So save a backup now and then, and keep it somewhere safe, such as your Drive, Files or iCloud Drive.</p>
     </div>
 
     <h2>Back up</h2>
     <div class="panel">
       <h3>Full backup (JSON)</h3>
-      <p>Everything in your journal. Import it here, in this or another browser, to get it all back.</p>
-      <div class="row"><button class="btn primary" type="button" data-action="export-json"${nb + nc ? "" : " disabled"}>Save backup</button>
+      <p>Everything: brews, coffees, saved recipes, equipment and the bought-out tally. Import it here, in this or another browser, to get it all back.</p>
+      <div class="row"><button class="btn primary" type="button" data-action="export-json"${any ? "" : " disabled"}>Save backup</button>
       <button class="btn" type="button" data-action="share-json" hidden>Share backup…</button></div>
     </div>
     <div class="panel">
-      <h3>Spreadsheet (CSV)</h3>
-      <p>One row per brew, for Numbers, Excel or Google Sheets. It can't be imported back, so keep a JSON backup too.</p>
-      <div class="row"><button class="btn" type="button" data-action="export-csv"${nb ? "" : " disabled"}>Save CSV</button></div>
+      <h3>Spreadsheets (CSV)</h3>
+      <p>For Sheets, Excel or Numbers. They can't be imported back, so keep a JSON backup too.</p>
+      <div class="row"><button class="btn" type="button" data-action="export-csv"${nb ? "" : " disabled"}>Brews CSV</button><button class="btn" type="button" data-action="export-coffees-csv"${nc ? "" : " disabled"}>Coffees CSV</button></div>
     </div>
 
     <h2>Restore</h2>
     <div class="panel">
       <h3>Import a backup</h3>
-      <p>Choose a Coffee Journal backup (.json). Brews and coffees in it are added to this journal. Any with the same ID as one already here are replaced by the backup's copy. Nothing else changes.</p>
+      <p>Choose a Coffee Journal backup (.json). Everything in it is added to this journal. Anything with the same ID as something already here is replaced by the backup's copy. Nothing else changes.</p>
       <div class="row"><span class="btn file-btn"><label for="import-file" class="file-label">Choose backup file…</label><input id="import-file" type="file" accept=".json,application/json"></span></div>
     </div>
 
     <h2>Install</h2>
     <div class="panel">
+      ${installPrompt && !isInstalled() ? `<div class="row install-row"><button class="btn primary" type="button" data-action="install">Install Coffee Journal</button></div>` : ""}
+      <p><strong>Android:</strong> in Chrome, open the ⋮ menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
       <p><strong>iPhone and iPad:</strong> in Safari, tap the Share button, then <strong>Add to Home Screen</strong>.</p>
-      <p><strong>Android:</strong> in Chrome, open the ⋮ menu and choose <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
       <p>Once installed, it opens like an app and works without a connection.</p>
     </div>
 
     <h2>Start over</h2>
     <div class="panel">
-      <p>Delete every brew and coffee from this browser. This can't be undone, so save a backup first.</p>
-      <div class="row"><button class="btn danger" type="button" data-action="clear-all"${nb + nc ? "" : " disabled"}>Delete everything…</button></div>
+      <p>Delete every brew, coffee, recipe, piece of equipment and bought-out tally from this browser. This can't be undone, so save a backup first.</p>
+      <div class="row"><button class="btn danger" type="button" data-action="clear-all"${any ? "" : " disabled"}>Delete everything…</button></div>
     </div>
 
     <footer class="small"><p>Coffee Journal is a small experiment by Gabriel Webb. It has no analytics, no ads and no third-party code. <a href="privacy.html">Privacy note</a> · <a href="../">gabrielwebb.github.io</a></p></footer>`;
   const share = $("[data-action=share-json]");
-  if (nb + nc && navigator.canShare?.({ files: [new File(["{}"], "test.json", { type: "application/json" })] })) share.hidden = false;
+  try { if (any && navigator.canShare?.({ files: [new File(["{}"], "test.json", { type: "application/json" })] })) share.hidden = false; } catch { /* no share */ }
   const status = $("#persist-status");
+  const unknown = "This browser doesn't say how long it keeps site data, so backups matter.";
   if (navigator.storage?.persisted) {
     navigator.storage.persisted().then((p) => {
-      status.textContent = p
-        ? "This browser has agreed to keep your journal unless you clear it yourself."
-        : "This browser hasn't promised to keep your journal, so backups matter.";
-    }).catch(() => { status.textContent = "This browser doesn't say how long it keeps site data, so backups matter."; });
-  } else status.textContent = "This browser doesn't say how long it keeps site data, so backups matter.";
+      status.textContent = p ? "This browser has agreed to keep your journal unless you clear it yourself." : "This browser hasn't promised to keep your journal, so backups matter.";
+    }).catch(() => { status.textContent = unknown; });
+  } else status.textContent = unknown;
 }
 
-function stamp() { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+const stamp = () => today();
 function backupBlob() {
   const data = {
-    format: BACKUP_FORMAT, version: 1, exportedAt: new Date().toISOString(),
-    coffees: [...state.coffees.values()], brews: state.brews,
+    format: BACKUP_FORMAT, version: 2, exportedAt: new Date().toISOString(),
+    coffees: [...state.coffees.values()], brews: state.brews, equipment: [...state.equipment.values()], outings: state.outings,
   };
   return new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
 }
@@ -619,56 +911,78 @@ function csvCell(v, text) {
   if (text && /^[=+\-@\t\r]/.test(s)) s = "'" + s; // stop spreadsheets reading it as a formula
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
+function csv(head, rows) { return new Blob(["﻿" + [head.join(","), ...rows.map((r) => r.map(([v, t]) => csvCell(v, t)).join(","))].join("\r\n")], { type: "text/csv" }); }
 function exportCSV() {
-  const head = ["date", "coffee", "roaster", "origin", "roast_date", "method", "dose_g", "water_g", "ratio", "grind", "water_temp", "temp_unit", "brew_time", "rating", "flavours", "notes"];
+  const head = ["date", "coffee", "roaster", "origin", "roast_level", "roast_date", "method", "equipment", "dose_g", "water_g", "ratio", "grind", "water_temp", "temp_unit", "brew_time", "steep_hours", "steeped", "dilution_water_per_concentrate", "rating", "flavours", "notes"];
   const rows = state.brews.map((b) => {
-    const c = coffeeOf(b) || {};
-    return [[b.date], [c.name, 1], [c.roaster, 1], [c.origin, 1], [c.roastDate], [methodName(b), 1], [b.dose], [b.water], [ratio(b.dose, b.water)],
-      [b.grind, 1], [b.temp], [b.temp != null ? b.tempUnit : ""], [fmtTime(b.timeSec)], [b.rating], [(b.flavours || []).join("; "), 1], [b.notes, 1]]
-      .map(([v, t]) => csvCell(v, t)).join(",");
+    const c = coffeeOf(b) || {}, e = b.equipmentId && state.equipment.get(b.equipmentId);
+    return [[b.date], [c.name, 1], [c.roaster, 1], [c.origin, 1], [c.roastLevel], [c.roastDate], [b.method === "other" ? b.methodOther || "Other" : methodLabel(b.method), 1], [e ? e.name : "", 1],
+      [b.dose], [b.water], [ratio(b.dose, b.water)], [b.grind, 1], [b.temp], [b.temp != null ? b.tempUnit : ""], [fmtTime(b.timeSec)],
+      [b.steepHours], [b.steepWhere], [b.dilution], [b.rating], [(b.flavours || []).join("; "), 1], [b.notes, 1]];
   });
-  download(new Blob(["﻿" + [head.join(","), ...rows].join("\r\n")], { type: "text/csv" }), `coffee-journal-${stamp()}.csv`);
+  download(csv(head, rows), `coffee-journal-brews-${stamp()}.csv`);
+  toast("CSV saved");
+}
+function exportCoffeesCSV() {
+  const head = ["coffee", "roaster", "origin", "roast_level", "roast_date", "bag_size_g", "price", "my_rating", "favourite", "brews", "brews_average", "saved_recipes", "notes"];
+  const rows = coffeeRows().sort(SORTS.rank[1]).map(({ c, brews, avg }) => [[c.name, 1], [c.roaster, 1], [c.origin, 1], [c.roastLevel], [c.roastDate], [c.size], [c.price, 1], [c.myRating],
+    [c.favourite ? "yes" : ""], [brews.length], [avg ? avg.toFixed(2) : ""], [Object.keys(c.recipes || {}).map(keyName).join("; "), 1], [c.notes, 1]]);
+  download(csv(head, rows), `coffee-journal-coffees-${stamp()}.csv`);
   toast("CSV saved");
 }
 
 const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : v == null ? "" : String(v).slice(0, max));
 const numOrNull = (v) => (typeof v === "number" && Number.isFinite(v) ? v : num(v));
+const methodOk = (m) => (METHODS.some((x) => x[0] === m) ? m : "other");
+function cleanRecipe(r) {
+  if (!r || typeof r !== "object") return null;
+  return { dose: numOrNull(r.dose), water: numOrNull(r.water), grind: str(r.grind, 200), temp: numOrNull(r.temp), tempUnit: r.tempUnit === "F" ? "F" : "C",
+    timeSec: numOrNull(r.timeSec), steepHours: numOrNull(r.steepHours), steepWhere: ["fridge", "room"].includes(r.steepWhere) ? r.steepWhere : "",
+    dilution: numOrNull(r.dilution), notes: str(r.notes, 5000), updatedAt: numOrNull(r.updatedAt) || Date.now() };
+}
 function cleanCoffee(c) {
   if (!c || typeof c !== "object" || !c.id) return null;
+  const recipes = {};
+  if (c.recipes && typeof c.recipes === "object") for (const [k, r] of Object.entries(c.recipes).slice(0, 50)) { const x = cleanRecipe(r); if (x && /^(m|eq):/.test(k)) recipes[str(k, 120)] = x; }
+  const my = numOrNull(c.myRating);
   return { id: str(c.id, 100), name: str(c.name, 200) || "Unnamed coffee", roaster: str(c.roaster, 200), origin: str(c.origin, 200),
-    roastDate: parseDate(c.roastDate) ? c.roastDate : "", createdAt: numOrNull(c.createdAt) || Date.now(), updatedAt: numOrNull(c.updatedAt) || Date.now() };
+    roastLevel: ROAST_LEVELS.includes(c.roastLevel) ? c.roastLevel : "", roastDate: parseDate(c.roastDate) ? c.roastDate : "",
+    size: numOrNull(c.size), price: str(c.price, 50), myRating: my >= 1 && my <= 5 ? Math.round(my) : null, favourite: c.favourite === true,
+    notes: str(c.notes, 5000), recipes, createdAt: numOrNull(c.createdAt) || Date.now(), updatedAt: numOrNull(c.updatedAt) || Date.now() };
 }
 function cleanBrew(b) {
   if (!b || typeof b !== "object" || !b.id || !parseDate(b.date)) return null;
   const rating = numOrNull(b.rating);
   return {
-    id: str(b.id, 100), date: b.date, coffeeId: str(b.coffeeId, 100),
-    method: METHODS.some((m) => m[0] === b.method) ? b.method : "other", methodOther: str(b.methodOther, 100),
-    dose: numOrNull(b.dose), water: numOrNull(b.water), grind: str(b.grind, 200), temp: numOrNull(b.temp), tempUnit: b.tempUnit === "F" ? "F" : "C",
-    timeSec: numOrNull(b.timeSec), rating: rating >= 1 && rating <= 5 ? Math.round(rating) : null,
+    id: str(b.id, 100), date: b.date, coffeeId: str(b.coffeeId, 100), method: methodOk(b.method), equipmentId: str(b.equipmentId, 100), methodOther: str(b.methodOther, 100),
+    ...cleanRecipe(b), rating: rating >= 1 && rating <= 5 ? Math.round(rating) : null,
     flavours: Array.isArray(b.flavours) ? b.flavours.map((f) => str(f, 60)).filter(Boolean).slice(0, 40) : [],
     notes: str(b.notes, 10000), createdAt: numOrNull(b.createdAt) || Date.now(), updatedAt: numOrNull(b.updatedAt) || Date.now(),
   };
 }
+const cleanEquipment = (e) => (e && e.id && e.name ? { id: str(e.id, 100), name: str(e.name, 100), type: methodOk(e.type), createdAt: numOrNull(e.createdAt) || Date.now() } : null);
+const cleanOuting = (o) => (o && o.id && numOrNull(o.at) ? { id: str(o.id, 100), at: numOrNull(o.at), shop: str(o.shop, 100) } : null);
+
 async function importFile(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch { toast("That file isn't a backup this journal can read."); return; }
   if (!data || data.format !== BACKUP_FORMAT || !Array.isArray(data.brews) || !Array.isArray(data.coffees)) {
     toast("That file isn't a Coffee Journal backup."); return;
   }
-  const coffees = data.coffees.map(cleanCoffee).filter(Boolean);
-  const brews = data.brews.map(cleanBrew).filter(Boolean);
-  const skipped = data.brews.length + data.coffees.length - brews.length - coffees.length;
-  const replacing = brews.filter((b) => state.brews.some((x) => x.id === b.id)).length;
-  const msg = `Import ${brews.length} brew${brews.length === 1 ? "" : "s"} and ${coffees.length} coffee${coffees.length === 1 ? "" : "s"} from this backup?` +
-    (replacing ? `\n\n${replacing} brew${replacing === 1 ? " is" : "s are"} already here and will be replaced by the backup's copy.` : "") +
-    (skipped ? `\n\n${skipped} unreadable entr${skipped === 1 ? "y" : "ies"} will be skipped.` : "");
+  const raw = { coffees: data.coffees, brews: data.brews, equipment: Array.isArray(data.equipment) ? data.equipment : [], outings: Array.isArray(data.outings) ? data.outings : [] };
+  const clean = { coffees: raw.coffees.map(cleanCoffee), brews: raw.brews.map(cleanBrew), equipment: raw.equipment.map(cleanEquipment), outings: raw.outings.map(cleanOuting) };
+  let skipped = 0;
+  for (const k of Object.keys(clean)) { const before = clean[k].length; clean[k] = clean[k].filter(Boolean); skipped += before - clean[k].length; }
+  const replacing = clean.brews.filter((b) => state.brews.some((x) => x.id === b.id)).length;
+  const msg = `Import ${plural(clean.brews.length, "brew")}, ${plural(clean.coffees.length, "coffee")}, ${plural(clean.equipment.length, "piece")} of equipment and ${clean.outings.length} bought out from this backup?` +
+    (replacing ? `\n\n${plural(replacing, "brew is", "brews are")} already here and will be replaced by the backup's copy.` : "") +
+    (skipped ? `\n\n${plural(skipped, "unreadable entry", "unreadable entries")} will be skipped.` : "");
   if (!confirm(msg)) return;
-  try { await db.putMany(coffees, brews); } catch (e) { toast(`Couldn't import: ${e.message || e}`); return; }
+  try { await db.putMany(clean); } catch (e) { toast(`Couldn't import: ${e.message || e}`); return; }
   await load();
   await touched();
   if (!state.meta.lastExportAt) await markExported(); // the backup file is itself a backup
-  toast(`Imported ${brews.length} brew${brews.length === 1 ? "" : "s"}`);
+  toast(`Imported ${plural(clean.brews.length, "brew")}`);
   render.focus = false; render();
 }
 
@@ -684,8 +998,24 @@ document.addEventListener("click", async (e) => {
   if (action === "export-json") exportJSON();
   else if (action === "share-json") shareJSON();
   else if (action === "export-csv") exportCSV();
-  else if (action === "clear-filters") { ui.q = ui.coffee = ui.method = ""; render.focus = false; render(); $("#f-q")?.focus(); }
-  else if (action === "delete-brew") {
+  else if (action === "export-coffees-csv") exportCoffeesCSV();
+  else if (action === "install" && installPrompt) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    installPrompt = null; render.focus = false; render();
+    if (outcome === "accepted") toast("Installing…");
+  } else if (action === "dismiss-install") {
+    state.meta.installDismissed = true; await db.setMeta("installDismissed", true); render.focus = false; render();
+  } else if (action === "clear-filters") { ui.q = ui.coffee = ui.method = ""; render.focus = false; render(); $("#f-q")?.focus(); }
+  else if (action === "use-recipe") {
+    const form = btn.form; const saved = state.coffees.get(form.coffeeId.value)?.recipes?.[formKey(form)];
+    if (saved) { fillRecipe(form, saved); toast("Saved recipe filled in"); $("#b-dose").focus(); }
+  } else if (action === "toggle-fav") {
+    const c = { ...state.coffees.get(btn.dataset.id) }; c.favourite = !c.favourite; c.updatedAt = Date.now();
+    await db.putMany({ coffees: [c] }); state.coffees.set(c.id, c); await touched();
+    render.focus = false; render(); $("[data-action=toggle-fav]")?.focus();
+    toast(c.favourite ? "Added to favourites" : "Removed from favourites");
+  } else if (action === "delete-brew") {
     const b = state.brews.find((x) => x.id === btn.dataset.id);
     if (!b || !confirm(`Delete this brew of ${coffeeName(b)} from ${fmtDate(b.date)}? This can't be undone.`)) return;
     await db.del("brews", b.id);
@@ -693,48 +1023,82 @@ document.addEventListener("click", async (e) => {
     await touched(); toast("Brew deleted"); go("#/brews");
   } else if (action === "delete-coffee") {
     const c = state.coffees.get(btn.dataset.id);
-    if (!c || state.brews.some((b) => b.coffeeId === c.id) || !confirm(`Delete ${c.name}? This can't be undone.`)) return;
+    if (!c || brewsOf(c.id).length || !confirm(`Delete ${c.name} and its saved recipes? This can't be undone.`)) return;
     await db.del("coffees", c.id);
     state.coffees.delete(c.id);
     await touched(); toast("Coffee deleted"); go("#/coffees");
+  } else if (action === "delete-recipe") {
+    const c = { ...state.coffees.get(btn.dataset.id) }; const k = btn.dataset.key;
+    if (!confirm(`Delete your saved ${keyName(k)} recipe for ${c.name}? Your brews stay.`)) return;
+    c.recipes = { ...c.recipes }; delete c.recipes[k]; c.updatedAt = Date.now();
+    await db.putMany({ coffees: [c] }); state.coffees.set(c.id, c); await touched();
+    toast("Recipe deleted"); go(`#/coffee/${enc(c.id)}`);
+  } else if (action === "delete-equipment") {
+    const eq = state.equipment.get(btn.dataset.id);
+    if (!eq || state.brews.some((b) => b.equipmentId === eq.id) || !confirm(`Remove ${eq.name}? Saved recipes for it are removed too.`)) return;
+    const changed = [...state.coffees.values()].filter((c) => c.recipes?.[`eq:${eq.id}`]).map((c) => { const x = { ...c, recipes: { ...c.recipes } }; delete x.recipes[`eq:${eq.id}`]; return x; });
+    await db.putMany({ coffees: changed }); await db.del("equipment", eq.id);
+    changed.forEach((c) => state.coffees.set(c.id, c)); state.equipment.delete(eq.id);
+    await touched(); toast("Equipment removed"); render.focus = false; render();
+  } else if (action === "delete-out") {
+    await db.del("outings", btn.dataset.id);
+    state.outings = state.outings.filter((o) => o.id !== btn.dataset.id);
+    await touched(); toast("Removed"); render.focus = false; render();
   } else if (action === "clear-all") {
-    const nb = state.brews.length;
-    if (!confirm(`Delete all ${nb} brew${nb === 1 ? "" : "s"} and ${state.coffees.size} coffee${state.coffees.size === 1 ? "" : "s"} from this browser?\n\nThis can't be undone. If you might want them later, cancel and save a backup first.`)) return;
+    const n = state.brews.length + state.coffees.size + state.outings.length + state.equipment.size;
+    if (!confirm(`Delete everything in this journal (${plural(state.brews.length, "brew")}, ${plural(state.coffees.size, "coffee")}, ${state.outings.length} bought out) from this browser?\n\nThis can't be undone. If you might want it later, cancel and save a backup first.`) || !n) return;
     await db.clearAll();
     await load();
-    ui.q = ui.coffee = ui.method = "";
+    ui.q = ui.coffee = ui.method = ""; ui.favOnly = false;
     toast("Journal cleared");
     render.focus = false; render();
   }
 });
 document.addEventListener("input", (e) => {
   const form = e.target.form;
-  if (form?.dataset.form === "filters") {
-    ui[e.target.name] = e.target.value;
-    renderResults();
-  } else if (form?.dataset.form === "brew" && (e.target.name === "dose" || e.target.name === "water")) {
-    $("#b-ratio").textContent = ratio(num(form.dose.value), num(form.water.value)) || "—";
+  if (form?.dataset.form === "filters") { ui[e.target.name] = e.target.value; renderResults(); return; }
+  if (form?.dataset.form === "brew" && e.target.hasAttribute("data-recipe")) form.dataset.recipeDirty = "1";
+  if (form?.dataset.form === "brew" && e.target.name === "eqName") syncForm(form);
+  if ((form?.dataset.form === "brew" || form?.dataset.form === "recipe") && (e.target.name === "dose" || e.target.name === "water")) {
+    $(form.dataset.form === "brew" ? "#b-ratio" : "#r-ratio").textContent = ratio(num(form.dose.value), num(form.water.value)) || "—";
   }
 });
 document.addEventListener("change", (e) => {
   const form = e.target.form;
   if (form?.dataset.form === "filters") { ui[e.target.name] = e.target.value; renderResults(); }
-  if (e.target.id === "b-coffee") {
-    const isNew = e.target.value === "__new";
-    $("#new-coffee").hidden = !isNew;
-    if (isNew) $("#c-name").focus();
+  if (form?.dataset.form === "coffee-filters") {
+    if (e.target.name === "sort") ui.sort = e.target.value; else ui.favOnly = e.target.checked;
+    const focusName = e.target.name; render.focus = false; render(); $(`[data-form=coffee-filters] [name=${focusName}]`)?.focus();
   }
-  if (e.target.id === "b-method") {
-    $("#other-wrap").hidden = e.target.value !== "other";
-    if (e.target.value === "other") $("#b-other").focus();
+  if (form?.dataset.form === "brew") {
+    if (e.target.id === "b-coffee") {
+      $("#new-coffee").hidden = e.target.value !== "__new";
+      syncForm(form, { changed: true });
+      if (e.target.value === "__new") $("#c-name").focus();
+    } else if (e.target.id === "b-method" || e.target.id === "q-type") {
+      syncForm(form, { changed: true });
+      if (e.target.value === "m:other") $("#b-other").focus();
+      if (e.target.value === "__neweq") $("#q-name").focus();
+    } else if (e.target.hasAttribute("data-recipe")) form.dataset.recipeDirty = "1";
   }
   if (e.target.id === "import-file" && e.target.files[0]) { importFile(e.target.files[0]); e.target.value = ""; }
 });
 document.addEventListener("submit", (e) => {
   const form = e.target;
-  if (form.dataset.form === "filters") { e.preventDefault(); return; }
-  if (form.dataset.form === "brew") { e.preventDefault(); saveBrew(form); }
-  if (form.dataset.form === "coffee") { e.preventDefault(); saveCoffee(form); }
+  const handlers = {
+    filters: null, "coffee-filters": null,
+    brew: saveBrew, coffee: saveCoffee, recipe: saveRecipe, out: logOut,
+    "add-recipe": (f) => go(`#/coffee/${enc(f.dataset.id)}/recipe/${enc(f.key.value)}`),
+    equipment: async (f) => {
+      const name = f.name.value.trim(); if (!name) { f.name.focus(); return; }
+      const eq = { ...state.equipment.get(f.dataset.id), name, type: methodOk(f.type.value) };
+      await db.putMany({ equipment: [eq] }); state.equipment.set(eq.id, eq);
+      state.brews.filter((b) => b.equipmentId === eq.id && b.method !== eq.type).forEach((b) => { b.method = eq.type; });
+      await db.putMany({ brews: state.brews.filter((b) => b.equipmentId === eq.id) });
+      await touched(); toast("Equipment saved");
+    },
+  };
+  if (form.dataset.form in handlers) { e.preventDefault(); handlers[form.dataset.form]?.(form); }
 });
 window.addEventListener("hashchange", render);
 
