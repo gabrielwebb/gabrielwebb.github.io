@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Coffee Journal</title>
+<meta name="description" content="A private coffee journal. Your brews stay in this browser, on this device.">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ede6d6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Coffee">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#view">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="#/brews">
+    <img src="icon.svg" alt="" width="28" height="28">
+    <span>Coffee Journal</span>
+  </a>
+  <a class="btn primary new-brew" href="#/new">Log a brew</a>
+</header>
+<nav class="tabs" aria-label="Sections">
+  <a href="#/brews" data-tab="brews">Brews</a>
+  <a href="#/coffees" data-tab="coffees">Coffees</a>
+  <a href="#/data" data-tab="data">Backup &amp; privacy</a>
+</nav>
+<main id="view" tabindex="-1">
+  <noscript><p class="note">Coffee Journal needs JavaScript to keep your brews in this browser.</p></noscript>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
