@@ -195,8 +195,23 @@ window.addEventListener("beforeinstallprompt", (e) => {
   if (["brews", "data"].includes(route().name) && db.handle) { render.focus = false; render(); }
 });
 window.addEventListener("appinstalled", () => { installPrompt = null; toast("Installed. Open it from your Home Screen."); });
+/* iPhone and iPad have no install prompt, so explain Add to Home Screen instead.
+   iPadOS reports itself as a Mac, so a touch screen gives it away. */
+const UA = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const isIOSSafari = isIOS && /Safari\//.test(UA) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\//.test(UA);
+function iosInstallNote() {
+  const how = isIOSSafari
+    ? "Tap Share, then Add to Home Screen."
+    : "Open this page in Safari, or use this browser's Share › Add to Home Screen.";
+  return `<div class="note" role="note"><p><strong>Add Coffee Journal to your Home Screen?</strong> ${how} It opens like an app, works offline, and Safari won't clear your journal after a few weeks away.</p>
+    <p>Already logged brews in Safari? Save a backup first, then restore it in the Home Screen app. They keep separate storage.</p>
+    <div class="row"><button class="btn small quiet" type="button" data-action="dismiss-install">Not now</button></div></div>`;
+}
 function installNote() {
-  if (!installPrompt || isInstalled() || state.meta.installDismissed) return "";
+  if (isInstalled() || state.meta.installDismissed) return "";
+  if (isIOS) return iosInstallNote();
+  if (!installPrompt) return "";
   return `<div class="note" role="note"><p><strong>Install Coffee Journal?</strong> It opens like an app, works offline, and the browser is less likely to clear your journal.</p>
     <div class="row"><button class="btn small primary" type="button" data-action="install">Install</button><button class="btn small quiet" type="button" data-action="dismiss-install">Not now</button></div></div>`;
 }
