@@ -32,7 +32,7 @@
     <header class="doc-head">
       <div class="id">
         <img class="icon big" src="../assets/icons/ribbon.png" alt="" width="88" height="88">
-        <div><h1>Privacy policy</h1><p class="sub">Ribbon Bookshelf · Effective 30 November 2026</p></div>
+        <div><h1>Privacy policy</h1><p class="sub">Ribbon Bookshelf · Effective with Ribbon 1.1</p></div>
       </div>
       <nav class="tabs" aria-label="Ribbon pages">
         <a href="./">Support</a>
@@ -45,7 +45,7 @@
       <ul class="facts">
         <li><strong>No accounts</strong><span>Nothing to sign up for.</span></li>
         <li><strong>No analytics, ads or tracking</strong><span>No crash reporters or third-party SDKs that phone home.</span></li>
-        <li><strong>No cloud sync</strong><span>No iCloud sync and no server of mine.</span></li>
+        <li><strong>Sync only if you turn it on</strong><span>Off by default. No server of mine. Only which book and where you are.</span></li>
         <li><strong>Internet only when you ask</strong><span>For catalogs and links you choose. Details below.</span></li>
       </ul>
 
@@ -54,7 +54,8 @@
         <li>Your library: book details, covers, shelves, reading positions, bookmarks, highlights, notes and your reading log.</li>
         <li>Copies of books and audiobooks you choose to import. By default, Ribbon reads your files where they are instead.</li>
         <li>Your settings, and the list of catalogs you've added.</li>
-        <li>Passwords for catalogs that need one, stored in the iOS Keychain.</li>
+        <li>Passwords for catalogs and sync servers that need one, and the phone server's PIN, stored in the iOS Keychain.</li>
+        <li>A fingerprint of each book file and its file name, used only to match books when you use reading sync.</li>
         <li>For the widget: the title, author, progress and cover of the book you're reading, shared only with Ribbon's own widget.</li>
       </ul>
       <p>The Files app can show Ribbon's Documents folder, so you can manage imported files yourself.</p>
@@ -66,7 +67,11 @@
         <tr><td>Browse the built-in catalog</td><td>Project Gutenberg (gutenberg.org)</td><td>Standard web requests for catalog pages, covers and books.</td></tr>
         <tr><td>Add or browse your own catalog</td><td>The server address you enter</td><td>Catalog requests, plus your username and password if the server needs them. They go only to that server.</td></tr>
         <tr><td>Add from link</td><td>The web address you enter</td><td>A request to download that file.</td></tr>
+        <tr><td>Turn on KOReader sync</td><td>The sync server you enter, such as one on your own network</td><td>Your username, a hash of your password, and for each book you open: a fingerprint of the book file and of its file name, how far you've read, and the name you give this device. Never the book, its title, or your notes and highlights.</td></tr>
+        <tr><td>Turn on iCloud sync</td><td>Your own iCloud account (Apple)</td><td>For each book you open: a fingerprint of the book file, your reading position and this device's name. Stored in your private iCloud database, which I can't see.</td></tr>
       </table></div>
+      <h3>Phone as a server</h3>
+      <p>If you turn on <span class="path">Sync › Serve e-ink readers on Wi-Fi</span>, Ribbon lets devices on the same Wi-Fi network, such as an e-ink reader, download the EPUBs in your library and save and fetch reading positions, while Ribbon is open. iOS asks for permission to use the local network first. Devices need the PIN Ribbon shows. Nothing is sent outside your network, and the server stops when you leave Ribbon or turn it off.</p>
       <p>Those servers may log requests like any website does. Their own privacy policies apply. Connections use HTTPS, except to servers on your home network.</p>
 
 

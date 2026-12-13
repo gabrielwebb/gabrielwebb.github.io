@@ -7,7 +7,7 @@ description: Daybook collects no data. Your pages stay on your device.
     <header class="doc-head">
       <div class="id">
         <img class="icon big" src="{base}assets/icons/daybook.png" alt="" width="88" height="88">
-        <div><h1>Privacy policy</h1><p class="sub">Daybook · Effective with Daybook 2.0</p></div>
+        <div><h1>Privacy policy</h1><p class="sub">Daybook · Effective with Daybook 2.1</p></div>
       </div>
       <nav class="tabs" aria-label="Daybook pages">
         <a href="./">Support</a>
@@ -28,7 +28,9 @@ description: Daybook collects no data. Your pages stay on your device.
       <p>Daybook stores what you put into it, in its own private storage on your iPhone or iPad:</p>
       <ul>
         <li>Tasks, notes, projects and ideas, and the pages of every notebook on your shelf.</li>
-        <li>Handwriting you draw with Apple Pencil or your finger.</li>
+        <li>Handwriting you draw with Apple Pencil or your finger, including ink blocks between items on a page.</li>
+        <li>Voice memos you record, and their transcripts if you ask for one.</li>
+        <li>Clients and meeting pages you keep in a Meetings notebook, and the people pages in a People notebook.</li>
         <li>Moods, habit ticks and trackers you choose to keep.</li>
         <li>Photos you add to a page, such as a day's photo or a book cover. You pick them with iOS's photo picker, so Daybook sees only the photos you choose and never your library. If you take a photo with the camera instead, iOS asks for camera access first. Photos are made smaller and kept in your notebook.</li>
         <li>Your settings: the name you write on the cover, the edition and handwriting style you pick, and whether the lock is on.</li>
@@ -38,8 +40,19 @@ description: Daybook collects no data. Your pages stay on your device.
       <h2>Search, links and handwriting</h2>
       <p>Daybook reads your handwriting on the device, using Apple's handwriting and text recognition, so you can search it. The recognised text is kept in a cache on your device and rebuilt from your ink whenever it's needed. Links and tags are read from what you write and never sent anywhere.</p>
 
+      <h2>Voice memos and transcripts</h2>
+      <p>The first time you record, iOS asks whether Daybook may use the microphone. Recordings are saved in your notebook on your device and never uploaded. Daybook records only while you have a recording running.</p>
+      <p>Transcripts are optional. When you tap <strong>Transcribe</strong>, Daybook first explains what happens and asks before going ahead. Transcription uses Apple's speech recognition on your device: your recordings and their text never leave it. The first time, iOS may download Apple's speech model for your language. That download comes from Apple and contains nothing from your notebook.</p>
+
+      <h2>Reminders and events from your handwriting</h2>
+      <p>You can lasso handwriting and send it to a task, a page, a reminder or a calendar event. You always see and can change the text before anything is saved. Sending to Reminders asks iOS for permission to add reminders the first time. Daybook adds only the reminder you made and doesn't read your other reminders. Events open iOS's own new-event screen, which you save yourself. Daybook keeps a small picture of the ink each item came from, on your device, so you can find where you wrote it.</p>
+
+      <h2>Sharing pages</h2>
+      <p>You can share a page as a PDF or an image, or share a clean typed copy, through iOS's share sheet. Notes on People pages are left out unless you choose to include them. What you share goes only where you send it.</p>
+
       <h2>On-device assistant</h2>
       <p>The assistant is optional and off until you turn it on in <span class="path">Book settings</span>. It uses Apple's on-device language model, so your questions and your pages are processed on your device and never sent to Apple, to me or to anyone else. Daybook never uses Apple's Private Cloud Compute. To find relevant pages, Daybook keeps a cache of number summaries of your text on the device; it's rebuilt from your pages and cleared when you erase everything. The assistant is available only on devices that support Apple Intelligence.</p>
+      <p>The meeting summary works the same way: it uses Apple's on-device model, only when you ask for one, and the summary stays on your device.</p>
 
       <h2>Widgets, Live Activities and Siri</h2>
       <p>If you add Daybook widgets, turn on Live Activities or use Daybook in Control Center, today's tasks and notes can appear on your Home Screen, Lock Screen and in the Dynamic Island. They're read on your device from Daybook's own storage. While the lock is on, they show counts instead of titles.</p>
@@ -49,10 +62,10 @@ description: Daybook collects no data. Your pages stay on your device.
       <p>Daybook is free. If you open the optional tip jar in <span class="path">Book settings</span>, iOS's App Store shows the tip prices, and if you leave a tip, Apple processes the payment under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>. I only receive anonymous sales totals from Apple. I never see who tipped, and tips unlock nothing.</p>
 
       <h2>Face ID, Touch ID and passcode</h2>
-      <p>If you turn on the lock, iOS checks your face, fingerprint or passcode. Daybook only learns whether the check succeeded. Biometric data never reaches the app. When you switch away, the app shows its closed cover, so your pages don't appear in the app switcher.</p>
+      <p>If you turn on the lock, or lock a People notebook, iOS checks your face, fingerprint or passcode. Daybook only learns whether the check succeeded. Biometric data never reaches the app. While a People notebook is locked, its names are also kept out of search, link suggestions, the graph and the assistant. When you switch away, the app shows its closed cover, so your pages don't appear in the app switcher.</p>
 
       <h2>Alerts and your calendar</h2>
-      <p>Task alerts and the morning summary are notifications that iOS schedules and shows on your device. Nothing is sent to a server. With the lock on, alerts leave task names off the lock screen.</p>
+      <p>Task alerts, the morning summary and the optional evening Review reminder are notifications that iOS schedules and shows on your device. Nothing is sent to a server. With the lock on, alerts leave task names off the lock screen.</p>
       <p><strong>Add to Calendar</strong> opens iOS's own new-event screen, filled in from the task. You check it and save it yourself. Daybook doesn't need permission to see your calendar for this.</p>
       <p>If you turn on <span class="path">Book settings › Show calendar events</span>, iOS asks whether Daybook may see your calendars. Daybook then reads each day's events from your device while that page is on screen. They are never saved in your notebook, included in exports, or sent anywhere. Calendars from Google, iCloud or work accounts reach your device through the accounts in iOS Settings. Daybook never signs in to them. You can turn this off at any time, here or in <span class="path">Settings › Apps › Daybook</span>.</p>
 
