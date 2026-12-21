@@ -161,6 +161,7 @@ p, ul, ol { margin: 0 0 14px; }
 .app-macduo { --app: #5ee6c8; }
 .app-coffee { --app: #d9a679; }
 .app-sparepages { --app: #e0a255; }
+.app-delvebook { --app: #e8b45a; }
 @media (prefers-color-scheme: light) {
   .app-daybook { --app: #b13f12; }
   .app-ribbon { --app: #a33a33; }
@@ -168,6 +169,7 @@ p, ul, ol { margin: 0 0 14px; }
   .app-macduo { --app: #16795f; }
   .app-coffee { --app: #85532a; }
   .app-sparepages { --app: #8a5512; }
+  .app-delvebook { --app: #8c5a14; }
 }
 
 /* About */
