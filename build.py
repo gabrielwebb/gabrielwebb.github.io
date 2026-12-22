@@ -57,6 +57,7 @@ LAYOUT = """<!doctype html>
       <a href="{base}delvebook/">Delvebook</a>
       <a href="{base}studio-duo/">Pocket Rig Studio</a>
       <a href="{base}deskside/">Deskside</a>
+      <a href="{base}coffee/">Coffee Journal</a>
       <a href="{base}privacy.html">Website privacy</a>
     </nav>
   </div>
@@ -71,7 +72,8 @@ def build() -> None:
         rel = src.relative_to(SRC)
         head, body = src.read_text().split("\n---\n", 1)
         meta = dict(line.split(": ", 1) for line in head.strip().splitlines())
-        base = "../" * (len(rel.parts) - 1)
+        # Pages at the top level other than the home page need "./", or "#apps" would point at themselves.
+        base = "../" * (len(rel.parts) - 1) or ("" if rel.name == "index.html" else "./")
         html = LAYOUT.format(title=meta["title"], description=meta["description"], base=base,
                              body=body.strip().replace("{base}", base))
         html = html.replace("CONTACT_EMAIL", CONTACT_EMAIL)

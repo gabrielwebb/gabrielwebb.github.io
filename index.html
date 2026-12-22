@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gabriel Webb Apps</title>
-<meta name="description" content="Gabriel Webb is a solo hobbyist developer making private, offline-first apps for iPhone, iPad and the foldable iPhone Duo.">
+<meta name="description" content="Private apps for iPhone, iPad and the foldable iPhone Duo by Gabriel Webb: Daybook, Spare Pages, Delvebook, Pocket Rig Studio and Deskside.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ede6d6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
@@ -28,100 +28,127 @@
 <main id="main">
 <div class="wrap">
   <section class="hero" aria-labelledby="hero-title">
-    <div>
-      <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Apps &amp; agents · solo hobbyist</p>
-      <h1 id="hero-title">Small, private apps for the phone <em>in my pocket.</em></h1>
-      <p class="lede">I'm Gabriel. By day I architect generative AI systems. At night I build iPhone and iPad apps, mostly for the foldable iPhone Duo. One person. No company, no investors, no ads.</p>
-      <div class="actions">
-        <a class="btn primary" href="#apps">See the apps</a>
-        <a class="btn" href="#contact">Get in touch</a>
-      </div>
+    <h1 id="hero-title">Small, private apps for the phone <em>in my pocket.</em></h1>
+    <p class="lede">I'm Gabriel. By day I architect generative AI systems. At night I build iPhone and iPad apps, mostly for the foldable iPhone Duo. One person. No company, no investors, no ads.</p>
+    <ul class="dock" aria-label="Apps">
+      <li><a href="#daybook"><img src="assets/icons/daybook.png" alt="" width="256" height="256"><span>Daybook</span></a></li>
+      <li><a href="#spare-pages"><img src="assets/icons/spare-pages.png" alt="" width="256" height="256"><span>Spare Pages</span></a></li>
+      <li><a href="#delvebook"><img src="assets/icons/delvebook.png" alt="" width="256" height="256"><span>Delvebook</span></a></li>
+      <li><a href="#studio-duo"><img src="assets/icons/studio-duo.png" alt="" width="256" height="256"><span>Pocket Rig Studio</span></a></li>
+      <li><a href="#deskside"><img src="assets/icons/macduo.png" alt="" width="256" height="256"><span>Deskside</span></a></li>
+      <li><a href="#coffee-journal"><img src="assets/icons/coffee.png" alt="" width="256" height="256"><span>Coffee Journal</span></a></li>
+    </ul>
+  </section>
+
+  <section id="apps" aria-label="Apps">
+    <div class="app-group">
+      <h2>Notebooks and books</h2>
+      <article class="app-row app-daybook" id="daybook">
+        <div class="app-text">
+          <div class="top">
+            <img class="icon" src="assets/icons/daybook.png" alt="" width="72" height="72">
+            <div><h3>Daybook</h3><p class="meta">iPhone and iPad, iOS 26 or later</p></div>
+          </div>
+          <p class="desc">A private planner and a shelf of notebooks: meetings, people, campaign, travel, reading and blank. Link your pages, search your handwriting, and keep it all on your device. Opens like a pocket notebook across the Duo's fold.</p>
+          <div class="actions"><a class="btn primary" href="https://apps.apple.com/us/app/daybook-pocket-journal/id6840815344">Get it on the App Store</a><a class="btn" href="daybook/">Features and help</a></div>
+          <p class="fine"><a href="daybook/privacy.html">Daybook privacy policy</a></p>
+        </div>
+        <div class="peek">
+          <img src="assets/shots/daybook/01-shelf.jpg" alt="The shelf, with a red campaign journal in front" width="386" height="840" loading="lazy">
+          <img src="assets/shots/daybook/02-planner-day.jpg" alt="A planner page with a photo, habits and tasks" width="386" height="840" loading="lazy">
+        </div>
+      </article>
+      <article class="app-row app-sparepages" id="spare-pages">
+        <div class="app-text">
+          <div class="top">
+            <img class="icon" src="assets/icons/spare-pages.png" alt="" width="72" height="72">
+            <div><h3>Spare Pages</h3><p class="meta">iPhone and iPad, iOS 26 or later</p></div>
+          </div>
+          <p class="desc">Your to-be-read pile and a reader in one. Bring in your Goodreads or StoryGraph list, see Up next and the time it'll take, and read the books you own in short bursts or long sessions: EPUB, PDF, comics and audiobooks.</p>
+          <p class="state">Coming soon to the App Store</p>
+          <div class="actions"><a class="btn" href="spare-pages/">Features and help</a></div>
+          <p class="fine"><a href="spare-pages/privacy.html">Spare Pages privacy policy</a></p>
+        </div>
+        <div class="peek">
+          <img src="assets/shots/spare-pages/01-pile.jpg" alt="The pile, with the book you are reading and Up next" width="386" height="840" loading="lazy">
+          <img src="assets/shots/spare-pages/03-reader.jpg" alt="A page of a novel in the reader" width="386" height="840" loading="lazy">
+        </div>
+      </article>
+      <article class="app-row app-delvebook" id="delvebook">
+        <div class="app-text">
+          <div class="top">
+            <img class="icon" src="assets/icons/delvebook.png" alt="" width="72" height="72">
+            <div><h3>Delvebook</h3><p class="meta">iPhone and iPad, iOS 26 or later</p></div>
+          </div>
+          <p class="desc">A journal for playing roleplaying games alone. Ask the oracle, roll on tables, draw cards and explore a grid map, and every result lands as a line on a page you write and draw on. Works fully offline.</p>
+          <p class="state">Coming soon to the App Store</p>
+          <div class="actions"><a class="btn" href="delvebook/">Features and help</a></div>
+          <p class="fine"><a href="delvebook/privacy.html">Delvebook privacy policy</a></p>
+        </div>
+        <div class="peek">
+          <img src="assets/shots/delvebook/01-page.jpg" alt="A session page with a recap, people and threads" width="386" height="840" loading="lazy">
+          <img src="assets/shots/delvebook/03-map.jpg" alt="A map of explored rooms" width="386" height="840" loading="lazy">
+        </div>
+      </article>
     </div>
-    <div class="fan" aria-label="App icons">
-      <a href="daybook/" aria-label="Daybook"><img src="assets/icons/daybook.png" alt="" width="256" height="256"></a>
-      <a href="studio-duo/" aria-label="Pocket Rig Studio"><img src="assets/icons/studio-duo.png" alt="" width="256" height="256"></a>
-      <a href="deskside/" aria-label="Deskside"><img src="assets/icons/macduo.png" alt="" width="256" height="256"></a>
+    <div class="app-group">
+      <h2>Music and Mac</h2>
+      <article class="app-row app-studio" id="studio-duo">
+        <div class="app-text">
+          <div class="top">
+            <img class="icon" src="assets/icons/studio-duo.png" alt="" width="72" height="72">
+            <div><h3>Pocket Rig Studio</h3><p class="meta">iPhone, iOS 17 or later</p></div>
+          </div>
+          <p class="desc">A pocket studio. Sequencer, sampler, synth, drum and bass kits, a looper, and neural guitar amp models you play through an iRig.</p>
+          <div class="actions"><a class="btn primary" href="https://apps.apple.com/us/app/pocket-rig-studio/id6841056827">Get it on the App Store</a><a class="btn" href="studio-duo/">Features and help</a></div>
+          <p class="fine"><a href="studio-duo/privacy.html">Pocket Rig Studio privacy policy</a></p>
+        </div>
+        <div class="peek wide">
+          <img src="assets/shots/studio-duo/03-pedalboard.jpg" alt="The guitar rig: amp, cabinet and pedals" width="1303" height="600" loading="lazy">
+        </div>
+      </article>
+      <article class="app-row app-macduo" id="deskside">
+        <div class="app-text">
+          <div class="top">
+            <img class="icon" src="assets/icons/macduo.png" alt="" width="72" height="72">
+            <div><h3>Deskside</h3><p class="meta">iPhone and iPad, iOS 26 or later, with a Mac</p></div>
+          </div>
+          <p class="desc">A remote for your own Mac. Screen, terminal, Claude Code sessions and Xcode builds from your phone, over a direct encrypted link.</p>
+          <div class="actions"><a class="btn primary" href="https://apps.apple.com/us/app/id6841149138">Get it on the App Store</a><a class="btn" href="deskside/">Features and help</a><a class="btn" href="deskside/setup.html">Setup guide</a></div>
+          <p class="fine"><a href="deskside/privacy.html">Deskside privacy policy</a></p>
+        </div>
+        <div class="peek">
+          <img src="assets/shots/deskside/03-keyboard-trackpad.jpg" alt="The Mac's screen above a keyboard and trackpad" width="386" height="840" loading="lazy">
+          <img src="assets/shots/deskside/02-terminal.jpg" alt="A terminal session on the Mac" width="386" height="840" loading="lazy">
+        </div>
+      </article>
+    </div>
+    <div class="app-group">
+      <h2>On the web</h2>
+      <article class="app-row app-coffee" id="coffee-journal">
+        <div class="app-text">
+          <div class="top">
+            <img class="icon" src="assets/icons/coffee.png" alt="" width="72" height="72">
+            <div><h3>Coffee Journal</h3><p class="meta">Web app for phones, tablets and computers</p></div>
+          </div>
+          <p class="desc">A private log for every cup. Rank your beans, save a recipe for each brew method, keep count of the coffees you bought out, and plan mornings together over a call. Add it to your Home Screen and it works offline, with everything kept on your device.</p>
+          <div class="actions"><a class="btn primary" href="coffee/">Open Coffee Journal</a></div>
+          <p class="fine"><a href="coffee/privacy.html">Coffee Journal privacy policy</a></p>
+        </div>
+      </article>
     </div>
   </section>
 
   <div class="principles" role="list" aria-label="How every app is built">
-    <div role="listitem"><span class="num">01</span><strong>No tracking</strong><span>No analytics, no ad IDs, no third-party SDKs that phone home.</span></div>
-    <div role="listitem"><span class="num">02</span><strong>Your device first</strong><span>Your data lives on your phone. Nothing syncs to a server of mine. I don't run one.</span></div>
-    <div role="listitem"><span class="num">03</span><strong>Always exportable</strong><span>Backups and exports in open formats, so you're never locked in.</span></div>
-    <div role="listitem"><span class="num">04</span><strong>Built by one person</strong><span>Every line, icon and reply to your email. Just me.</span></div>
+    <div role="listitem"><strong>No tracking</strong><span>No analytics, no ad IDs, no third-party SDKs that phone home.</span></div>
+    <div role="listitem"><strong>Your device first</strong><span>Your data lives on your phone. Nothing syncs to a server of mine. I don't run one.</span></div>
+    <div role="listitem"><strong>Always exportable</strong><span>Backups and exports in open formats, so you're never locked in.</span></div>
+    <div role="listitem"><strong>Built by one person</strong><span>Every line, icon and reply to your email. Just me.</span></div>
   </div>
-
-  <section id="apps" aria-labelledby="apps-title">
-    <div class="section-head">
-      <div><p class="kicker">The apps</p><h2 id="apps-title">What I'm building</h2></div>
-      <p>Each app has its own support page and privacy policy, written in plain English.</p>
-    </div>
-    <div class="apps">
-      <article class="app-card app-daybook">
-        <div class="top">
-          <img class="icon" src="assets/icons/daybook.png" alt="" width="72" height="72">
-          <div><h3>Daybook</h3><p class="meta">iPhone and iPad · iOS 26+</p></div>
-        </div>
-        <span class="status">On the App Store</span>
-        <p class="desc">A private planner and a shelf of notebooks: meetings, people, campaign, travel, reading and blank. Link your pages, search your handwriting, and keep it all on your device. Opens like a pocket notebook across the Duo's fold.</p>
-        <div class="links"><a href="https://apps.apple.com/us/app/daybook-pocket-journal/id6840815344">App Store</a><a href="daybook/">Support</a><a href="daybook/privacy.html">Privacy policy</a></div>
-      </article>
-
-      <article class="app-card app-sparepages">
-        <div class="top">
-          <img class="icon" src="assets/icons/spare-pages.png" alt="" width="72" height="72">
-          <div><h3>Spare Pages</h3><p class="meta">iPhone and iPad · iOS 26+</p></div>
-        </div>
-        <span class="status">In App Review</span>
-        <p class="desc">Your to-be-read pile and a reader in one. Bring in your Goodreads or StoryGraph list, see Up next and the time it'll take, and read the books you own in short bursts or long sessions: EPUB, PDF, comics and audiobooks.</p>
-        <div class="links"><a href="spare-pages/">Support</a><a href="spare-pages/privacy.html">Privacy policy</a></div>
-      </article>
-
-      <article class="app-card app-delvebook">
-        <div class="top">
-          <img class="icon" src="assets/icons/delvebook.png" alt="" width="72" height="72">
-          <div><h3>Delvebook</h3><p class="meta">iPhone and iPad · iOS 26+</p></div>
-        </div>
-        <span class="status">Coming soon</span>
-        <p class="desc">A journal for playing roleplaying games alone. Ask the oracle, roll on tables, draw cards and explore a grid map, and every result lands as a line on a page you write and draw on. Works fully offline.</p>
-        <div class="links"><a href="delvebook/">Support</a><a href="delvebook/privacy.html">Privacy policy</a></div>
-      </article>
-
-      <article class="app-card app-studio">
-        <div class="top">
-          <img class="icon" src="assets/icons/studio-duo.png" alt="" width="72" height="72">
-          <div><h3>Pocket Rig Studio</h3><p class="meta">iPhone · iOS 17+</p></div>
-        </div>
-        <span class="status">On the App Store</span>
-        <p class="desc">A pocket studio. Sequencer, sampler, synth, drum and bass kits, a looper, and neural guitar amp models you play through an iRig.</p>
-        <div class="links"><a href="https://apps.apple.com/us/app/pocket-rig-studio/id6841056827">App Store</a><a href="studio-duo/">Support</a><a href="studio-duo/privacy.html">Privacy policy</a></div>
-      </article>
-
-      <article class="app-card app-macduo">
-        <div class="top">
-          <img class="icon" src="assets/icons/macduo.png" alt="" width="72" height="72">
-          <div><h3>Deskside</h3><p class="meta">iPhone and iPad · iOS 26+ · Mac</p></div>
-        </div>
-        <span class="status">On the App Store</span>
-        <p class="desc">A remote for your own Mac. Screen, terminal, Claude Code sessions and Xcode builds from your phone, over a direct encrypted link.</p>
-        <div class="links"><a href="https://apps.apple.com/us/app/id6841149138">App Store</a><a href="deskside/">Support</a><a href="deskside/setup.html">Setup guide</a><a href="deskside/Deskside-Agent.dmg">Mac agent</a><a href="deskside/privacy.html">Privacy policy</a></div>
-      </article>
-
-      <article class="app-card app-coffee">
-        <div class="top">
-          <img class="icon" src="assets/icons/coffee.png" alt="" width="72" height="72">
-          <div><h3>Coffee Journal</h3><p class="meta">Web app · Android, iPhone, iPad, computer</p></div>
-        </div>
-        <span class="status">Free on the web</span>
-        <p class="desc">A private log for every cup. Rank your beans, save a recipe for each brew method, keep count of the coffees you bought out, and plan mornings together over a call. Add it to your Home Screen and it works offline, with everything kept on your device.</p>
-        <div class="links"><a href="coffee/">Open Coffee Journal</a><a href="coffee/privacy.html">Privacy policy</a></div>
-      </article>
-    </div>
-  </section>
 
   <section id="about" aria-labelledby="about-title">
     <div class="section-head">
-      <div><p class="kicker">About</p><h2 id="about-title">The person behind them</h2></div>
+      <div><h2 id="about-title">The person behind them</h2></div>
     </div>
     <div class="about">
       <div class="bio">
@@ -172,6 +199,7 @@
       <a href="delvebook/">Delvebook</a>
       <a href="studio-duo/">Pocket Rig Studio</a>
       <a href="deskside/">Deskside</a>
+      <a href="coffee/">Coffee Journal</a>
       <a href="privacy.html">Website privacy</a>
     </nav>
   </div>
