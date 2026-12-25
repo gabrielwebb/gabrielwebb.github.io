@@ -50,16 +50,23 @@ LAYOUT = """<!doctype html>
 </main>
 <footer class="site-foot">
   <div class="wrap">
-    <div class="sig"><svg class="mark" viewBox="30 30 340 340" aria-hidden="true"><path class="stroke" d="M200 210 H330" fill="none" stroke-width="46" stroke-linecap="round"/><path class="stroke" d="M329.5 211.3 A130 130 0 1 1 291.9 108.1" fill="none" stroke-width="46" stroke-linecap="round"/><path class="arrow" d="M323 139 L319 73 L257 135 Z" stroke-width="10" stroke-linejoin="round"/></svg><span>© 2026 Gabriel Webb · <span class="tag">apps &amp; agents</span></span></div>
-    <nav aria-label="Footer">
-      <a href="{base}daybook/">Daybook</a>
-      <a href="{base}spare-pages/">Spare Pages</a>
-      <a href="{base}delvebook/">Delvebook</a>
-      <a href="{base}studio-duo/">Pocket Rig Studio</a>
-      <a href="{base}deskside/">Deskside</a>
-      <a href="{base}coffee/">Coffee Journal</a>
-      <a href="{base}privacy.html">Website privacy</a>
-    </nav>
+    <div class="foot">
+      <div class="sig"><svg class="mark" viewBox="30 30 340 340" aria-hidden="true"><path class="stroke" d="M200 210 H330" fill="none" stroke-width="46" stroke-linecap="round"/><path class="stroke" d="M329.5 211.3 A130 130 0 1 1 291.9 108.1" fill="none" stroke-width="46" stroke-linecap="round"/><path class="arrow" d="M323 139 L319 73 L257 135 Z" stroke-width="10" stroke-linejoin="round"/></svg><span>Gabriel Webb</span></div>
+      <nav aria-label="Apps"><strong>Apps</strong>
+        <a href="{base}daybook/">Daybook</a>
+        <a href="{base}spare-pages/">Spare Pages</a>
+        <a href="{base}delvebook/">Delvebook</a>
+        <a href="{base}studio-duo/">Pocket Rig Studio</a>
+        <a href="{base}deskside/">Deskside</a>
+        <a href="{base}coffee/">Coffee Journal</a>
+      </nav>
+      <nav aria-label="Site links"><strong>Site</strong>
+        <a href="{base}#about">About</a>
+        <a href="{base}#contact">Contact</a>
+        <a href="{base}privacy.html">Website privacy</a>
+      </nav>
+      <p class="legal">© 2026 Gabriel Webb</p>
+    </div>
   </div>
 </footer>
 </body>
