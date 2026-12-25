@@ -25,7 +25,7 @@ description: How to set up Deskside: install the Mac agent, connect over Wi-Fi o
       <h2>1. Pick how they'll connect</h2>
       <ul>
         <li><strong>At home or in the office:</strong> put your iPhone or iPad and the Mac on the same Wi-Fi. Nothing else to install. The first time, tap <strong>Allow</strong> when Deskside asks to find devices on your local network.</li>
-        <li><strong>From anywhere (optional):</strong> install <a href="https://tailscale.com/download">Tailscale</a>, a free private network, on both, sign in to the <strong>same Tailscale account</strong>, and turn it on <strong>before you pair</strong>.</li>
+        <li><strong>From anywhere (optional):</strong> install <a href="https://tailscale.com/download">Tailscale</a>, a free private network, on both, sign in to the <strong>same Tailscale account</strong>, and turn it on. If you do that after pairing, connect once at home first, so the phone learns the new address.</li>
       </ul>
       <p>Either way, nothing is open to the internet: the agent refuses connections from public addresses, and only a paired device can get in.</p>
 
@@ -44,16 +44,17 @@ description: How to set up Deskside: install the Mac agent, connect over Wi-Fi o
       <h2>4. Give the agent permission</h2>
       <p>From the agent's menu, under <strong>Permissions</strong>, open each setting and switch <strong>Deskside Agent</strong> on:</p>
       <ul>
-        <li><strong>Screen &amp; System Audio Recording</strong>, so the phone can see your screen. Quit and reopen the agent afterward.</li>
+        <li><strong>Screen &amp; System Audio Recording</strong>, so the phone can see your screen and hear the Mac. Quit and reopen the agent afterward.</li>
         <li><strong>Accessibility</strong>, so the phone can move the pointer and type.</li>
         <li>If macOS asks, let it see your <strong>Documents</strong> folder. It looks for Xcode projects there.</li>
+        <li>If macOS asks about your <strong>Downloads</strong> folder, allow it to send and get files.</li>
       </ul>
-      <p>Both are optional. Skip them if you only want the terminal.</p>
+      <p>All are optional. Skip them if you only want the terminal.</p>
 
       <h2>5. Pair your phone</h2>
       <ol>
         <li>In the agent's menu, choose <strong>Pair a Device…</strong>. A code appears.</li>
-        <li>Open <strong>Deskside</strong> on the phone and tap <strong>Scan code</strong>. You can also scan it with the Camera app, or click <strong>Copy Link</strong> on the Mac and <strong>Paste</strong> it on the phone.</li>
+        <li>Open <strong>Deskside</strong> on the phone and tap <strong>Scan code</strong>. You can also scan it with the Camera app, or click <strong>Copy link</strong> on the Mac and <strong>Paste</strong> it on the phone.</li>
         <li>Your Mac's name appears at the top left of the phone, with a green dot when it's connected.</li>
       </ol>
       <p>A pairing code works once, for five minutes. To pair another device, choose <strong>Pair a Device…</strong> again.</p>
@@ -61,14 +62,25 @@ description: How to set up Deskside: install the Mac agent, connect over Wi-Fi o
       <h2>Optional</h2>
       <ul>
         <li><strong>Terminal:</strong> install tmux (<code>brew install tmux</code>) so terminal sessions survive dropped connections.</li>
-        <li><strong>Claude Code:</strong> in the agent's menu, choose <strong>Claude Code Hooks…</strong>, read the changes it shows, and click <strong>Install Hooks</strong>. Claude Code sessions then show in the phone's Claude tab.</li>
+        <li><strong>Claude Code:</strong> in the agent's menu, choose <strong>Claude Code Hooks…</strong>, read the changes it shows, and click <strong>Install hooks</strong>. Claude Code sessions then show in the phone's Claude tab.</li>
+        <li><strong>Keep the Mac awake:</strong> in the agent's menu, turn on <strong>Keep This Mac Awake While in Use</strong>. It's off until you do. A MacBook on battery still sleeps with its lid closed.</li>
       </ul>
+
+      <h2>Updating the agent</h2>
+      <ol>
+        <li><a href="Deskside-Agent.dmg" download>Download it</a> again. This one is version 1.1.</li>
+        <li>Choose <strong>Quit Deskside Agent</strong> from its menu.</li>
+        <li>Drag the new one onto <strong>Applications</strong>, choose <strong>Replace</strong>, and open it again.</li>
+      </ol>
+      <p>Your phones stay paired. <a href="./">What needs the new agent</a> is on the support page.</p>
 
       <h2>If something's wrong</h2>
       <ul>
         <li><strong>"Not streaming" or "Can't reach your Mac":</strong> check that Deskside Agent is running (phone icon in the menu bar), the Mac is awake, and both devices are on the same Wi-Fi (or Tailscale is on for both).</li>
         <li><strong>Black or frozen screen:</strong> turn on Screen &amp; System Audio Recording for Deskside Agent, then quit and reopen it.</li>
         <li><strong>The phone can't control the Mac:</strong> turn on Accessibility for Deskside Agent.</li>
+        <li><strong>No Files or Hear the Mac:</strong> update Deskside Agent to 1.1.</li>
+        <li><strong>No sound:</strong> turn on Screen &amp; System Audio Recording for Deskside Agent, and check that the Mac is unlocked.</li>
       </ul>
 
       <h2>Removing it</h2>
