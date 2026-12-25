@@ -1,14 +1,13 @@
 /* Coffee Journal service worker: keeps the app working offline.
    It caches only this site's own files. It never sends your brews anywhere: they live in IndexedDB.
    Bump VERSION whenever any file in PRECACHE changes, so phones pick up the new copy. */
-const VERSION = "coffee-v3";
+const VERSION = "coffee-v4";
 const PRECACHE = [
   "./",
   "index.html",
   "app.css",
   "app.js",
   "manifest.webmanifest",
-  "icon.svg",
   "icon-192.png",
   "icon-512.png",
   "icon-maskable-512.png",
