@@ -19,18 +19,23 @@ description: Help with Pocket Rig Studio, a pocket music studio for iPhone with 
         <p class="pitch">Draw a beat, play a synth line, then plug in your guitar and record loops over it through amps and pedals.</p>
         <div class="actions"><a class="btn primary" href="https://apps.apple.com/us/app/pocket-rig-studio/id6841056827">Get it on the App Store</a></div>
         <div class="shots wide" tabindex="0" aria-label="Screenshots">
-          <img src="{base}assets/shots/studio-duo/01-sequencer.jpg" alt="The step sequencer with a 16-step pattern" loading="lazy">
-          <img src="{base}assets/shots/studio-duo/02-synth.jpg" alt="The synth with its keyboard and envelope" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/01-play-along.jpg" alt="A song slowed to 70%, with one section set to repeat" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/02-stage.jpg" alt="The stage screen: song, next song, tempo, tuner and loops" loading="lazy">
           <img src="{base}assets/shots/studio-duo/03-pedalboard.jpg" alt="The guitar rig: amp, cabinet and pedals" loading="lazy">
-          <img src="{base}assets/shots/studio-duo/04-vocal-tuning.jpg" alt="Vocal pitch correction with key and scale" loading="lazy">
-          <img src="{base}assets/shots/studio-duo/05-studio-project.jpg" alt="A saved project with export and stems" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/04-loops.jpg" alt="Four loop tracks, three of them recorded" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/05-sequencer.jpg" alt="The step sequencer with a 16-step pattern" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/06-mixer.jpg" alt="Faders for the synth, drums, guitar and loops" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/07-synth.jpg" alt="The synth and its keyboard" loading="lazy">
+          <img src="{base}assets/shots/studio-duo/08-vocal-tuning.jpg" alt="Vocal pitch correction with key and scale" loading="lazy">
         </div>
         <ul class="features">
-          <li><strong>Make a beat</strong><span>A step sequencer with four patterns, chance, ratchets and swing, chained into a song.</span></li>
+          <li><strong>Make a beat</strong><span>A step sequencer with four patterns, chance, ratchets, swing and tap tempo, chained into a song.</span></li>
           <li><strong>Synths and drums</strong><span>Nine synth engines, two drum kits, and your own samples on the pads.</span></li>
           <li><strong>A guitar rig</strong><span>Plug in an iRig and play through amps and pedals, or load your own Neural Amp Modeler captures.</span></li>
           <li><strong>Record and loop</strong><span>Four loop tracks in time with the beat, plus vocal pitch correction.</span></li>
-          <li><strong>Finish and share</strong><span>Export a 24-bit WAV or stems, or capture the last 30 seconds you played.</span></li>
+          <li><strong>Play along</strong><span>Slow a song from Files to as little as half speed at the same pitch, and repeat a section.</span></li>
+          <li><strong>Play live</strong><span>Setlists, a stage screen you can read from a few steps away, and MIDI foot pedal control.</span></li>
+          <li><strong>Finish and share</strong><span>Export a 24-bit WAV or stems, capture the last 30 seconds you played, or share a project and its loops as one file.</span></li>
           <li><strong>Free and private</strong><span>No ads, no account, no data collected. Also an Audio Unit for GarageBand, AUM and Logic.</span></li>
         </ul>
       </div>
@@ -49,24 +54,37 @@ description: Help with Pocket Rig Studio, a pocket music studio for iPhone with 
       <h3>It feels laggy. What can I change?</h3>
       <ul>
         <li>Use a wired interface and wired headphones. Bluetooth adds about a quarter of a second. <span class="path">Studio › Audio</span> shows the current <strong>Buffer</strong>.</li>
-        <li>Watch <strong>DSP load</strong>. If it's high, choose a lighter amp model size. Pocket Rig Studio marks the size that runs well on your phone as <strong>BEST FIT</strong>.</li>
+        <li>Watch <strong>DSP load</strong>. If it's high, choose a lighter amp model size. Pocket Rig Studio marks the size that runs well on your phone as <strong>Best fit</strong>.</li>
         <li>Run <strong>Calibrate loop timing</strong> so recorded loops land on the beat.</li>
       </ul>
 
       <h3>Where do amp models come from?</h3>
       <p>Pocket Rig Studio plays neural amp models (NAM files) and cabinet impulse responses (WAV). Import your own from Files, or connect TONE3000 to browse and download community captures. Each capture keeps its creator's license.</p>
 
+      <h2>Playing along and playing live</h2>
+      <h3>How do I practice with a song?</h3>
+      <p>Open <span class="path">GUITAR › SONG</span> and tap <strong>Add from Files…</strong>. Pick a <strong>Speed</strong> from 50% to 100%; the pitch stays the same. To repeat a part, tap <strong>Start here</strong> and <strong>End here</strong> as the song plays, and turn on <strong>Repeat</strong>. Songs can be up to 20 minutes long. Files protected by Apple Music can't be opened.</p>
+
+      <h3>How do setlists work?</h3>
+      <p>In <span class="path">Studio › Sets</span>, tap <strong>New setlist…</strong>, add saved projects and rigs with <strong>Add song</strong>, then tap <strong>Start</strong>. A project brings everything. A rig changes only the guitar tone, and loops keep playing. Loops you record during a set are kept in a project named after the song with (live) added. Other changes made during a set aren't saved.</p>
+
+      <h3>How do I set up a foot pedal?</h3>
+      <p>Connect a MIDI pedal by USB, or pair it with <strong>Bluetooth MIDI…</strong> in <span class="path">Studio › MIDI</span>. Under <strong>Pedal</strong>, tap <strong>Learn</strong> next to an action and press the button on your pedal. If a button only works every other press, open the ••• menu beside it and turn on <strong>Latching</strong>.</p>
+
       <h2>Projects and sounds</h2>
       <p>In <strong>Studio</strong> (the ••• button), <span class="path">Project › Save…</span> saves everything and <strong>Saved projects</strong> reopens one. You can also save and recall amp rigs, and manage amp models and impulse responses. You can record your own sounds into the drum pads.</p>
 
+      <h3>How do I move a project to another iPhone?</h3>
+      <p>Tap the share button next to it under <strong>Saved projects</strong>. That makes one file with its settings and loops, which you can send with AirDrop or save to Files. On the other iPhone, open the file or use <strong>Add from Files…</strong>. Both need version 1.1 or later. Amp captures, cabinets, your own pad sounds and songs aren't included, and the other iPhone lists what's missing.</p>
+
       <h3>How do I get my music out?</h3>
-      <p><strong>Export all tracks</strong> shares each loop as a WAV plus a full mix. <strong>Save the last 30 seconds</strong> grabs what you just played. Both use the iOS share sheet, so you can save to Files or send to another app.</p>
+      <p>In <span class="path">Studio › Project</span>, <strong>Export WAV</strong> makes a 24-bit file of two passes of the current pattern, with your loops. <strong>Stems</strong> makes a WAV of each loop, plus a mix as long as the longest loop, or the whole song in Song mode. <strong>Capture 30 s</strong> saves the last 30 seconds you played. Each opens the iOS share sheet, so you can save to Files or send to another app.</p>
 
       <h3>Can I use MIDI controllers?</h3>
-      <p>Yes, including Bluetooth MIDI keyboards and controllers.</p>
+      <p>Yes: USB and Bluetooth keyboards, controllers and foot pedals. <span class="path">Studio › MIDI</span> lists what's connected and what it responds to.</p>
 
       <h2>Deleting your data</h2>
-      <p>Delete projects, rigs and amp models from the Studio sheet. Deleting the app removes everything it stored.</p>
+      <p>Delete projects, setlists, rigs and amp models from the Studio sheet, and songs from the list in <span class="path">GUITAR › SONG</span>. Deleting the app removes everything it stored.</p>
 
       <h2>Credits</h2>
       <p>The bundled sounds are public domain (CC0), including FreePats and Karoryfer instruments. Pocket Rig Studio uses NeuralAmpModelerCore (MIT), Eigen (MPL 2.0) and nlohmann/json (MIT).</p>
