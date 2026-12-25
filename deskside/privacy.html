@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Deskside Privacy Policy</title>
-<meta name="description" content="Deskside collects no data. Your screen and terminal go only from your Mac to your own paired phone.">
+<meta name="description" content="Deskside collects no data. Your screen, sound, files and terminal go only between your Mac and your own paired phone.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ede6d6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
@@ -32,7 +32,7 @@
     <header class="doc-head">
       <div class="id">
         <img class="icon big" src="../assets/icons/macduo.png" alt="" width="88" height="88">
-        <div><h1>Privacy policy</h1><p class="sub">Deskside and Deskside Agent · Effective November 30, 2026</p></div>
+        <div><h1>Privacy policy</h1><p class="sub">Deskside and Deskside Agent · Effective December 25, 2026</p></div>
       </div>
       <nav class="tabs" aria-label="Deskside pages">
         <a href="./">Support</a>
@@ -42,7 +42,7 @@
     </header>
     <div class="doc-body">
       <h2>The short version</h2>
-      <p>Deskside collects no data. It connects your phone straight to your own Mac. There is no Deskside server, relay or account, so your screen, terminal and files never pass through me.</p>
+      <p>Deskside collects no data. It connects your phone straight to your own Mac. There is no Deskside server, relay or account, so your screen, sound, files and terminal never pass through me.</p>
       <ul class="facts">
         <li><strong>Direct and encrypted</strong><span>Phone to Mac over your local network or Tailscale, encrypted with keys made when you pair.</span></li>
         <li><strong>No analytics, ads or tracking</strong><span>No crash reporters or third-party SDKs that phone home.</span></li>
@@ -56,8 +56,8 @@
 
       <h2>What each side stores</h2>
       <ul>
-        <li><strong>On your phone:</strong> the Macs you've paired, their addresses, and your layout and terminal settings.</li>
-        <li><strong>On your Mac:</strong> the devices you've paired, your Xcode build presets, and optional notification settings. If you turn on Claude Code hooks, Deskside Agent adds its hook to your Claude Code settings and keeps a backup copy of the file.</li>
+        <li><strong>On your phone:</strong> the Macs you've paired, up to six addresses for each (including its name on your network), your layout and terminal settings, and files you get from the Mac. Those files stay in Deskside's folder in the Files app until you delete them.</li>
+        <li><strong>On your Mac:</strong> the devices you've paired, your Xcode build presets, whether to keep the Mac awake, and optional notification settings. Files you send go in its Downloads folder. If you turn on Claude Code hooks, Deskside Agent adds its hook to your Claude Code settings and keeps a backup copy of the file.</li>
       </ul>
       <p>Deskside Agent writes status messages to the Mac's system log. It keeps no log files of its own.</p>
 
@@ -65,10 +65,15 @@
       <div class="table-wrap"><table>
         <tr><th>Permission</th><th>Used for</th></tr>
         <tr><td>Camera (phone)</td><td>Scanning the pairing code on your Mac's screen. Nothing is recorded.</td></tr>
-        <tr><td>Screen Recording (Mac)</td><td>Showing your Mac's screen on your paired phone in the Screen panel.</td></tr>
+        <tr><td>Local Network (phone)</td><td>Connecting to your Mac over Wi-Fi.</td></tr>
+        <tr><td>Screen &amp; System Audio Recording (Mac)</td><td>Showing your Mac's screen on your paired phone, and playing its sound there if you turn on <strong>Hear the Mac</strong>. Neither is saved.</td></tr>
         <tr><td>Accessibility (Mac)</td><td>Sending clicks and keystrokes from the phone, and finding the focused text field.</td></tr>
+        <tr><td>Downloads folder (Mac)</td><td>Saving files you send, and listing the ones there so your phone can get them.</td></tr>
+        <tr><td>Documents folder (Mac)</td><td>Finding Xcode projects to build.</td></tr>
       </table></div>
-      <p>Screen images, terminal output and clipboard text travel only between your Mac and your paired phone. Clipboard sharing can be turned on or off for each Mac.</p>
+      <p>Deskside doesn't ask for access to your photos. When you send one, Apple's photo picker gives it only what you pick.</p>
+      <p>Screen images, sound, files, terminal output and what you copy travel only between your Mac and your paired phone. Copying from the Mac can be turned on or off for each Mac.</p>
+      <p>A paired phone can get any file directly in the Mac's Downloads folder. It can also open a terminal on the Mac, so pair only devices you trust.</p>
 
       <h2>Optional features that reach other machines</h2>
       <ul>
@@ -80,7 +85,7 @@
       <p>Deskside is free. If you open the optional tip jar (<span class="path">Macs › Tip jar</span>), iOS's App Store shows the tip prices, and if you leave a tip, Apple processes the payment under <a href="https://www.apple.com/legal/privacy/">Apple's privacy policy</a>. I only receive anonymous sales totals from Apple. I never see who tipped, and tips unlock nothing.</p>
 
       <h2>Deleting your data</h2>
-      <p>Choose <strong>Forget</strong> to remove a paired Mac and its key. Deleting the app or Deskside Agent removes the rest.</p>
+      <p>Choose <strong>Forget</strong> to remove a paired Mac and its key. Delete the files you got from the Mac in Deskside or the Files app. Deleting the app removes them and its settings, but iOS can keep pairing keys after an app is deleted, so choose Forget first. On the Mac, forget your phones from the agent's menu before you remove it. Files you sent stay in the Mac's Downloads folder until you delete them there.</p>
 
       <h2>Children</h2>
       <p>Deskside collects no personal information from anyone, including children.</p>

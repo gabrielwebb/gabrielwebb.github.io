@@ -42,17 +42,21 @@
     </header>
     <div class="doc-body">
       <div class="intro">
-        <p class="pitch">See and drive your own Mac from your iPhone or iPad: its screen, a trackpad and keyboard, and a terminal that keeps running.</p>
+        <p class="pitch">See and drive your own Mac from your iPhone or iPad: its screen, a trackpad and keyboard, its files and sound, and a terminal that keeps running.</p>
         <div class="actions"><a class="btn primary" href="https://apps.apple.com/us/app/id6841149138">Get it on the App Store</a><a class="btn" href="setup.html">Set up your Mac</a></div>
         <div class="shots" tabindex="0" aria-label="Screenshots">
-          <img src="../assets/shots/deskside/02-terminal.jpg" alt="A terminal session on the Mac" loading="lazy">
-          <img src="../assets/shots/deskside/03-keyboard-trackpad.jpg" alt="The Mac's screen above a full Mac keyboard and trackpad" loading="lazy">
-          <img src="../assets/shots/deskside/04-build.jpg" alt="A build that succeeded, with its warning and log" loading="lazy">
-          <img src="../assets/shots/deskside/05-pairing.jpg" alt="Pairing with a Mac, or trying it without one" loading="lazy">
+          <img src="../assets/shots/deskside/01-screen-and-keyboard.jpg" alt="The Mac's screen above a full Mac keyboard and trackpad" loading="lazy">
+          <img src="../assets/shots/deskside/02-files.jpg" alt="Sending files to the Mac, and getting files from its Downloads folder" loading="lazy">
+          <img src="../assets/shots/deskside/03-terminal.jpg" alt="A terminal session on the Mac" loading="lazy">
+          <img src="../assets/shots/deskside/04-hear-the-mac.jpg" alt="The list of Macs, with Hear the Mac and Keep the Mac awake" loading="lazy">
+          <img src="../assets/shots/deskside/05-build.jpg" alt="A build that succeeded, with its warning and log" loading="lazy">
         </div>
         <ul class="features">
           <li><strong>Your Mac's screen</strong><span>The whole desktop, live. Use it like a trackpad, or touch the picture to click there.</span></li>
           <li><strong>Every Mac key</strong><span>Escape, control, option, command, arrows and fn, with a key bar for what a phone keyboard lacks.</span></li>
+          <li><strong>Files both ways</strong><span>Send photos, videos and files to the Mac's Downloads folder, and get files from it. Copy a picture on one and paste it on the other.</span></li>
+          <li><strong>Hear the Mac</strong><span>Its sound plays on your phone, when you turn it on.</span></li>
+          <li><strong>Two panels on iPad</strong><span>Held sideways, an iPad shows two at once, such as the screen and a terminal.</span></li>
           <li><strong>A terminal that keeps going</strong><span>Real shell sessions that survive dropped connections, and SSH to other machines through your Mac.</span></li>
           <li><strong>Built for developers</strong><span>Build, test and run projects on the Mac, and answer terminal coding agents from your phone.</span></li>
           <li><strong>Privacy</strong><span>Phone to Mac only, encrypted with keys made when you pair. No account, no server, no data collected.</span></li>
@@ -70,34 +74,80 @@
         <a class="btn primary" href="Deskside-Agent.dmg" download>Download Deskside Agent for Mac</a>
         <a class="btn" href="setup.html">Setup guide</a>
       </div>
-      <p class="meta">For macOS 27 or later. Signed and notarized by Apple.</p>
+      <p class="meta">Version 1.1, for macOS 27 or later. Signed and notarized by Apple.</p>
 
       <h2>Setting up</h2>
       <h3>What do I need?</h3>
       <ul>
         <li>A Mac running <strong>Deskside Agent</strong>.</li>
         <li>Your iPhone or iPad on the same Wi-Fi as the Mac. To connect from anywhere, add <a href="https://tailscale.com">Tailscale</a> on both, signed in to the same network. Deskside never accepts connections from the open internet.</li>
+        <li>For files, sound, copied pictures and keeping the Mac awake: version 1.1 of both the app and Deskside Agent.</li>
         <li>For the terminal: tmux on the Mac (<code>brew install tmux</code>).</li>
       </ul>
 
       <h3>How do I pair my phone?</h3>
       <ol>
         <li>On the Mac, choose <strong>Pair a Device…</strong> from the Deskside menu. A code appears for five minutes.</li>
-        <li>On your phone, tap <strong>Scan code</strong>, or paste the link.</li>
+        <li>On your phone, tap <strong>Scan code</strong>, or paste the link. If you open the link instead, Deskside asks before it adds the Mac.</li>
       </ol>
       <p>Scanning the code is what approves the pairing, so only someone who can see your Mac's screen can pair. To unpair, choose <strong>Forget</strong>.</p>
 
       <h3>Which Mac permissions does it need?</h3>
-      <p>From the Deskside menu, choose <strong>Allow Screen Recording…</strong> to see your screen on the phone, and <strong>Allow Control (Accessibility)…</strong> to use the trackpad and keyboard. Both are optional. Skip them if you only want the terminal.</p>
+      <p>From the Deskside menu, choose <strong>Allow Screen Recording…</strong> to see your screen and hear the Mac on the phone, and <strong>Allow Control (Accessibility)…</strong> to use the trackpad and keyboard. Both are optional. Skip them if you only want the terminal. The first time you use files, macOS may ask to let Deskside Agent into your Downloads folder.</p>
+
+      <h2>Updating Deskside Agent</h2>
+      <h3>How do I update it?</h3>
+      <ol>
+        <li>Download it again with the button above.</li>
+        <li>Choose <strong>Quit Deskside Agent</strong> from its menu.</li>
+        <li>Open the download, drag <strong>Deskside Agent</strong> onto <strong>Applications</strong>, choose <strong>Replace</strong>, and open it again.</li>
+      </ol>
+      <p>Your phones stay paired.</p>
+      <h3>Do I have to update both at once?</h3>
+      <p>No. The 1.1 app works with the older agent, and the 1.0 app works with the new one. Some features need version 1.1 of both:</p>
+      <div class="table-wrap"><table>
+        <tr><th>Feature</th><th>Needs Deskside Agent 1.1</th></tr>
+        <tr><td>Files, both ways</td><td>Yes</td></tr>
+        <tr><td>Pictures on the clipboard, or pasted in the terminal</td><td>Yes</td></tr>
+        <tr><td>Hear the Mac</td><td>Yes</td></tr>
+        <tr><td>Keep the Mac awake</td><td>Yes</td></tr>
+        <tr><td>Finding the Mac after its address changes</td><td>Yes</td></tr>
+        <tr><td>Two panels on iPad, Siri and Shortcuts</td><td>No, only the app</td></tr>
+        <tr><td>Screen, keyboard, terminal, Claude and Dev</td><td>No</td></tr>
+      </table></div>
+
+      <h2>Files, sound and sleep</h2>
+      <h3>How do I send a file to the Mac?</h3>
+      <p>On the Screen or Terminal tab, open the <strong>…</strong> menu and tap <strong>Files…</strong>, then <strong>Send photos or videos</strong> or <strong>Send files</strong>. They go in the Mac's Downloads folder. Keep Deskside open until they're sent.</p>
+      <h3>How do I get a file from the Mac?</h3>
+      <p>In Files, tap <strong>Get</strong> beside anything in the Mac's Downloads folder. Folders aren't listed. To send a file from anywhere else, use the Mac: agent menu › <strong>Paired Devices</strong> › your phone › <strong>Send a File…</strong>. What arrives is listed in Files, and in the Files app under Deskside.</p>
+      <h3>How do I copy a picture between them?</h3>
+      <p>On the Screen tab, the paste button puts your phone's clipboard on the Mac. For the other way, turn on <strong>Copy from Mac automatically</strong> in the <strong>…</strong> menu. In the terminal, pasting a picture saves it in the Mac's Downloads folder and types its path.</p>
+      <h3>How do I hear the Mac?</h3>
+      <p>Turn on <strong>Hear the Mac</strong> in the Screen tab's <strong>…</strong> menu, or in the list of Macs. It needs the same Mac permission as the screen, stops when you leave the app, and pauses while the Mac is locked.</p>
+      <h3>Can Deskside stop the Mac going to sleep?</h3>
+      <p>Yes. Turn on <strong>Keep the Mac awake</strong> in the list of Macs, or <strong>Keep This Mac Awake While in Use</strong> in the agent's menu. The Mac then stays awake while a phone is connected or Claude Code is running. It's off until you turn it on. A MacBook on battery still sleeps with its lid closed, and Deskside can't wake a Mac that's asleep.</p>
+
+      <h2>Finding your Mac</h2>
+      <h3>What if my Mac's address changes?</h3>
+      <p>With 1.1 on both, Deskside keeps the Mac's name on your network and its last few addresses, and tries each one. If you turn on Tailscale after pairing, connect once at home so the phone learns the new address. If you rename the Mac and its address changes while the phone is away, pair again.</p>
+      <h3>Why does Deskside ask about my local network?</h3>
+      <p>To connect to your Mac over Wi-Fi. If you tapped <strong>Don't Allow</strong>, turn it on in <span class="path">Settings › Privacy &amp; Security › Local Network</span> on the phone.</p>
 
       <h2>Panels</h2>
       <ul>
         <li><strong>Screen:</strong> watch and control your Mac's screen.</li>
         <li><strong>Trackpad:</strong> use your phone as a trackpad and keyboard.</li>
         <li><strong>Terminal:</strong> tmux sessions that keep running when you disconnect.</li>
-        <li><strong>Claude:</strong> follow and answer Claude Code sessions. First install the hooks: in the Mac menu, choose <strong>Claude Code Hooks…</strong>, then <strong>Install Hooks</strong>. To reply from the phone, run Claude inside tmux.</li>
+        <li><strong>Claude:</strong> follow and answer Claude Code sessions. First install the hooks: in the Mac menu, choose <strong>Claude Code Hooks…</strong>, then <strong>Install hooks</strong>. To reply from the phone, run Claude inside tmux.</li>
         <li><strong>Dev:</strong> <strong>Add a project</strong> or <strong>Find projects on the Mac</strong>, then Build, Test, Run or Clean and watch the Simulator.</li>
       </ul>
+
+      <h3>How do I show two panels on iPad?</h3>
+      <p>Hold the iPad sideways, with Deskside filling most of the screen. Each side has a button at the top to choose its panel.</p>
+
+      <h3>What can Siri and Shortcuts do?</h3>
+      <p>Say "Connect to my Mac with Deskside" or "Open Terminal in Deskside". In Shortcuts, the actions are <strong>Connect to Mac</strong> and <strong>Open Tab</strong>.</p>
 
       <h3>Can I reach other machines?</h3>
       <p>Yes. <strong>Other machines</strong> opens SSH sessions, through your Mac, to hosts in your SSH config or on your Tailscale network.</p>
