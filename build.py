@@ -69,9 +69,15 @@ LAYOUT = """<!doctype html>
     </div>
   </div>
 </footer>
-</body>
+{support}</body>
 </html>
 """
+
+
+# A plain link, never Ko-fi's widget: the site runs no outside code (see _src/privacy.html).
+# Not on Pocket Rig Studio or Delvebook, which take no tips, nor on the privacy pages or the Coffee Journal app.
+SUPPORT = '<a class="support" href="https://ko-fi.com/gabrielwebb">Support me</a>\n'
+SUPPORT_PAGES = {"index.html", "daybook/index.html", "spare-pages/index.html", "deskside/index.html"}
 
 
 def build() -> None:
@@ -82,6 +88,7 @@ def build() -> None:
         # Pages at the top level other than the home page need "./", or "#apps" would point at themselves.
         base = "../" * (len(rel.parts) - 1) or ("" if rel.name == "index.html" else "./")
         html = LAYOUT.format(title=meta["title"], description=meta["description"], base=base,
+                             support=SUPPORT if rel.as_posix() in SUPPORT_PAGES else "",
                              body=body.strip().replace("{base}", base))
         html = html.replace("CONTACT_EMAIL", CONTACT_EMAIL)
         out = ROOT / rel
