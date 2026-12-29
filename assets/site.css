@@ -347,8 +347,6 @@ th { font-weight: 700; white-space: nowrap; }
 .doc-body { max-width: none; }
 .doc-body > :not(.intro), .intro > :not(.shots) { max-width: 664px; }
 
-/* Ko-fi link, floating at the bottom left. Dark text: white on this blue is too faint to read. */
-.support { position: fixed; left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); z-index: 4; padding: 12px 20px; border-radius: 999px; background: #00b9fe; color: #0e0f12; font-weight: 650; font-size: 15px; text-decoration: none; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
-.support:hover { text-decoration: underline; }
-body:has(.support) .site-foot { padding-bottom: 96px; }
-@media print { .support { display: none; } }
+/* Ko-fi link, at the end of the header */
+.site-nav .support { margin-left: 8px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 6px; white-space: nowrap; }
+.site-nav .support:hover { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }

@@ -41,7 +41,7 @@ LAYOUT = """<!doctype html>
     <nav class="site-nav" aria-label="Site">
       <a href="{base}#apps">Apps</a>
       <a href="{base}#about" class="hide-sm">About</a>
-      <a href="{base}#contact">Contact</a>
+      <a href="{base}#contact">Contact</a>{support}
     </nav>
   </div>
 </header>
@@ -69,14 +69,14 @@ LAYOUT = """<!doctype html>
     </div>
   </div>
 </footer>
-{support}</body>
+</body>
 </html>
 """
 
 
 # A plain link, never Ko-fi's widget: the site runs no outside code (see _src/privacy.html).
 # Not on Pocket Rig Studio or Delvebook, which take no tips, nor on the privacy pages or the Coffee Journal app.
-SUPPORT = '<a class="support" href="https://ko-fi.com/gabrielwebb">Support me</a>\n'
+SUPPORT = '\n      <a class="support" href="https://ko-fi.com/gabrielwebb">Support me</a>'
 SUPPORT_PAGES = {"index.html", "daybook/index.html", "spare-pages/index.html", "deskside/index.html"}
 
 
