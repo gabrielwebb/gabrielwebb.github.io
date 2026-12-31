@@ -55,7 +55,7 @@ LAYOUT = """<!doctype html>
       <nav aria-label="Apps"><strong>Apps</strong>
         <a href="{base}daybook/">Daybook</a>
         <a href="{base}spare-pages/">Spare Pages</a>
-        <a href="{base}delvebook/">Delvebook</a>
+        <a href="{base}fifty-two-deep/">Fifty-Two Deep</a>
         <a href="{base}studio-duo/">Pocket Rig Studio</a>
         <a href="{base}deskside/">Deskside</a>
         <a href="{base}coffee/">Coffee Journal</a>
@@ -75,7 +75,7 @@ LAYOUT = """<!doctype html>
 
 
 # A plain link, never Ko-fi's widget: the site runs no outside code (see _src/privacy.html).
-# Not on Pocket Rig Studio or Delvebook, which take no tips, nor on the privacy pages or the Coffee Journal app.
+# Not on Pocket Rig Studio or Fifty-Two Deep, which take no tips, nor on the privacy pages or the Coffee Journal app.
 SUPPORT = '\n      <a class="support" href="https://ko-fi.com/gabrielwebb">Support me</a>'
 SUPPORT_PAGES = {"index.html", "daybook/index.html", "spare-pages/index.html", "deskside/index.html"}
 
