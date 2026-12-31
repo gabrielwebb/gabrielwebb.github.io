@@ -163,6 +163,7 @@ p, ul, ol { margin: 0 0 14px; }
 .app-coffee { --app: #d9a679; }
 .app-sparepages { --app: #e0a255; }
 .app-delvebook { --app: #e8b45a; }
+.app-fiftytwo { --app: #e8b45a; }
 @media (prefers-color-scheme: light) {
   .app-daybook { --app: #b13f12; }
   .app-studio { --app: #2756c8; }
@@ -170,6 +171,7 @@ p, ul, ol { margin: 0 0 14px; }
   .app-coffee { --app: #85532a; }
   .app-sparepages { --app: #8a5512; }
   .app-delvebook { --app: #8c5a14; }
+  .app-fiftytwo { --app: #a3262b; }
 }
 
 /* About */
