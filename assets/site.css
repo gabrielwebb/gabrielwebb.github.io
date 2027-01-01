@@ -354,3 +354,8 @@ th { font-weight: 700; white-space: nowrap; }
 /* Ko-fi link, at the end of the header */
 .site-nav .support { margin-left: 8px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 6px; white-space: nowrap; }
 .site-nav .support:hover { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+
+/* A promo video in place of the screenshots. */
+.app-row .peek.film { height: auto; min-height: 0; grid-template-columns: minmax(0, 300px); place-content: center; align-items: center; max-width: none; padding: 32px; }
+.peek.film video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 22px; border: 1px solid var(--rule); background: #000; }
+@media (max-width: 640px) { .app-row .peek.film { grid-template-columns: minmax(0, 260px); padding: 24px 20px; } }
