@@ -359,3 +359,6 @@ th { font-weight: 700; white-space: nowrap; }
 .app-row .peek.film { height: auto; min-height: 0; grid-template-columns: minmax(0, 300px); place-content: center; align-items: center; max-width: none; padding: 32px; }
 .peek.film video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 22px; border: 1px solid var(--rule); background: #000; }
 @media (max-width: 640px) { .app-row .peek.film { grid-template-columns: minmax(0, 260px); padding: 24px 20px; } }
+
+/* A promo video on a support page. */
+.promo video { display: block; width: 100%; max-width: 300px; height: auto; aspect-ratio: 9 / 16; margin: 24px 0; border-radius: 22px; border: 1px solid var(--rule); background: #000; }
